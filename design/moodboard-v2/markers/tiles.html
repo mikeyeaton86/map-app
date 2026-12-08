@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ivory:#F5F2EC;--paper:#FBFAF7;--ink:#16181D;--mute:#6E6A63;--rule:#D9D3C8;--brass:#A8854F}
+body{font-family:Inter,sans-serif;background:#ddd}
+.tile{width:1600px;height:1000px;position:relative;overflow:hidden;padding:64px 80px;background:var(--ivory);color:var(--ink)}
+.eb{font:500 13px Inter;letter-spacing:.22em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:16px}
+h1{font:400 64px/1 'Instrument Serif';margin:28px 0 30px}
+h1 i{color:var(--brass)}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:26px 26px}
+.fr{height:270px;border:1px solid var(--rule);border-radius:3px;position:relative;overflow:hidden;background:url(mapbg.jpg) center/cover}
+.fr:after{content:'';position:absolute;inset:0;background:linear-gradient(#F5F2EC33,#F5F2EC00 40%,#00000010)}
+.cap{font:500 14px Inter;margin-top:12px}.num{font:italic 400 16px 'Instrument Serif';color:var(--brass);margin-right:4px}
+.sub{font:300 12.5px/1.45 Inter;color:var(--mute);margin-top:3px}
+.c{position:absolute;z-index:2}
+.dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid #fff;z-index:2}
+.photo{background-size:cover;background-position:center}
+.sh{box-shadow:0 18px 30px rgba(22,24,29,.25),0 3px 8px rgba(22,24,29,.15)}
+</style></head><body>
+
+<!-- PANEL A: PHOTO MARKERS -->
+<div class="tile" id="m1">
+ <div class="eb"><span>02a · Marker explorations</span><span>Photographic</span></div>
+ <h1>The place <i>itself</i> becomes the pin.</h1>
+ <div class="g">
+  <div><div class="fr"><div class="c photo sh" style="left:105px;top:40px;width:150px;height:150px;border:6px solid #fff;background-image:url(cafe.jpg)"></div><div class="c" style="left:172px;top:192px;width:16px;height:16px;background:#fff;transform:rotate(45deg)"></div><div class="dot" style="left:175px;top:222px"></div></div>
+   <div class="cap"><span class="num">i.</span>Framed print</div><div class="sub">The original. A white-bordered photo on a pointer, lifting on hover.</div></div>
+  <div><div class="fr"><div class="c sh" style="left:100px;top:34px;width:160px;height:190px;background:#fff;padding:10px 10px 0;transform:rotate(-6deg)"><div class="photo" style="height:135px;background-image:url(museum.jpg)"></div><div style="font:italic 400 20px 'Instrument Serif';text-align:center;margin-top:6px">The Gallery</div></div><div class="c" style="left:174px;top:26px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f3e1b8,#A8854F 60%,#6b5128)"></div></div>
+   <div class="cap"><span class="num">ii.</span>Pinned polaroid</div><div class="sub">Captioned print held by a brass pin. Swings gently when it lands.</div></div>
+  <div><div class="fr"><div class="c sh photo" style="left:110px;top:28px;width:140px;height:140px;border-radius:50%;border:7px solid #A8854F;background-image:url(arena.jpg);outline:2px solid #fff"></div><div class="c" style="left:178px;top:174px;width:3px;height:50px;background:#A8854F"></div><div class="dot" style="left:174px;top:222px;background:#A8854F"></div></div>
+   <div class="cap"><span class="num">iii.</span>Lens</div><div class="sub">A round window in a brushed-brass ring on a slim stem, like a magnifier.</div></div>
+  <div><div class="fr"><div class="c sh photo" style="left:115px;top:26px;width:130px;height:180px;border-radius:65px 65px 4px 4px;border:6px solid #fff;background-image:url(townhouse.jpg)"></div><div class="dot" style="left:175px;top:222px"></div></div>
+   <div class="cap"><span class="num">iv.</span>Arched window</div><div class="sub">An arch-cropped photo. Architectural and calm, great for hotels and venues.</div></div>
+  <div><div class="fr"><div class="c sh photo" style="left:95px;top:52px;width:130px;height:130px;border:5px solid #fff;background-image:url(pavilion.jpg);transform:rotate(-12deg)"></div><div class="c sh photo" style="left:140px;top:44px;width:130px;height:130px;border:5px solid #fff;background-image:url(tower.jpg);transform:rotate(9deg)"></div><div class="c sh photo" style="left:117px;top:40px;width:130px;height:130px;border:5px solid #fff;background-image:url(cafe.jpg)"></div><div class="c" style="left:222px;top:30px;background:#16181D;color:#fff;font:500 11px Inter;padding:4px 8px;border-radius:999px">+3</div></div>
+   <div class="cap"><span class="num">v.</span>Gallery stack</div><div class="sub">Several photos fanned together. They spread out on hover to show the venue.</div></div>
+  <div><div class="fr" style="perspective:600px"><div class="c sh photo" style="left:60px;top:45px;width:120px;height:160px;border:5px solid #fff;background-image:url(museum.jpg);transform:rotateY(28deg)"></div><div class="c sh" style="left:190px;top:45px;width:120px;height:160px;background:#16181D;color:#F5F2EC;padding:14px;transform:rotateY(-28deg)"><div style="font:500 9px Inter;letter-spacing:.18em;color:#C9A46A">OPEN TODAY</div><div style="font:400 22px/1 'Instrument Serif';margin-top:8px">10:00 – 18:00</div><div style="height:1px;background:#ffffff33;margin:14px 0"></div><div style="font:300 10px Inter">Tap for tickets →</div></div></div>
+   <div class="cap"><span class="num">vi.</span>Flip card</div><div class="sub">Photo on the front, key details on the back. Flips over when tapped.</div></div>
+  <div><div class="fr"><div class="c sh photo" style="left:90px;top:40px;width:180px;height:140px;border-radius:10px;background-image:url(arena.jpg)"><div style="position:absolute;left:10px;top:10px;background:#fff;font:600 10px Inter;padding:4px 8px;border-radius:999px;letter-spacing:.1em"><span style="color:#C0392B">●</span> LIVE</div><div style="position:absolute;inset:auto 10px 10px 10px;height:3px;background:#ffffff55;border-radius:3px"><div style="width:60%;height:100%;background:#fff;border-radius:3px"></div></div></div><div class="c" style="left:172px;top:182px;width:16px;height:16px;background:#fff;transform:rotate(45deg);border-radius:2px"></div><div class="dot" style="left:175px;top:212px"></div></div>
+   <div class="cap"><span class="num">vii.</span>Moving photo</div><div class="sub">A short looping clip or live feed inside the marker: the crowd, the storefront.</div></div>
+  <div><div class="fr"><div class="c sh photo" style="left:70px;top:36px;width:220px;height:110px;border:5px solid #fff;background-image:url(pavilion.jpg)"></div><div class="c" style="left:178px;top:150px;width:3px;height:80px;background:#16181D"></div><div class="c" style="left:150px;top:228px;width:60px;height:8px;border-radius:50%;background:#0003"></div><div class="c" style="left:70px;top:150px;width:220px;font:500 9px Inter;letter-spacing:.2em;color:#16181D;text-align:center;padding-top:6px"></div></div>
+   <div class="cap"><span class="num">viii.</span>Signpost</div><div class="sub">A wide landscape photo on a slender post. Reads well from a low camera angle.</div></div>
+ </div>
+</div>
+
+<!-- PANEL B: DIMENSIONAL -->
+<div class="tile" id="m2">
+ <div class="eb"><span>02b · Marker explorations</span><span>Dimensional</span></div>
+ <h1>Miniatures you want to <i>pick up</i>.</h1>
+ <div class="g">
+  <div><div class="fr"><img class="c" src="museum_c.png" style="left:85px;top:22px;width:190px;filter:drop-shadow(0 0 0 #fff) drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff) drop-shadow(0 14px 14px rgba(0,0,0,.3))"></div>
+   <div class="cap"><span class="num">ix.</span>Cut-out sticker</div><div class="sub">The building cut from its background with a crisp white edge. Peels up on tap.</div></div>
+  <div><div class="fr"><div class="c" style="left:95px;top:178px;width:170px;height:44px;border-radius:50%;background:radial-gradient(ellipse at 40% 30%,#ffffff,#e9e4da 60%,#cfc7b8);box-shadow:0 14px 20px rgba(0,0,0,.25)"></div><div class="c" style="left:95px;top:196px;width:170px;height:26px;background:linear-gradient(90deg,#d8d1c3,#efeae1,#cfc7b8);border-radius:0 0 85px 85px/0 0 22px 22px;z-index:1"></div><img class="c" src="tower_c.png" style="left:132px;top:16px;height:190px;z-index:3"></div>
+   <div class="cap"><span class="num">x.</span>Museum plinth</div><div class="sub">A 3D model of the building on a marble disc. Rotates slowly when selected.</div></div>
+  <div><div class="fr"><div class="c" style="left:80px;top:60px;width:200px;height:200px;transform:rotateX(58deg) rotateZ(45deg);transform-style:preserve-3d"><div style="position:absolute;inset:0;background:url(satbg.jpg) center/cover;box-shadow:0 0 0 2px #fff"></div><div style="position:absolute;left:0;top:200px;width:200px;height:34px;background:linear-gradient(#8a6d4b,#5a4630);transform-origin:top;transform:rotateX(-90deg)"></div><div style="position:absolute;left:200px;top:0;width:34px;height:200px;background:linear-gradient(90deg,#7a5f40,#4d3c29);transform-origin:left;transform:rotateY(90deg)"></div></div><img class="c" src="cafe_c.png" style="left:110px;top:40px;width:140px;z-index:3"></div>
+   <div class="cap"><span class="num">xi.</span>Diorama tile</div><div class="sub">A square of real terrain lifted out of the globe with the building on top.</div></div>
+  <div><div class="fr"><div class="c" style="left:115px;top:20px;width:130px;height:180px;border-radius:65px 65px 6px 6px;background:linear-gradient(110deg,#ffffff55,#ffffff10 40%,#ffffff40 70%,#ffffff15);border:1.5px solid #ffffffcc;box-shadow:inset 0 0 20px #fff8,0 18px 26px rgba(0,0,0,.18);z-index:4"></div><img class="c" src="arena_c.png" style="left:122px;top:110px;width:116px;z-index:3"><div class="c" style="left:108px;top:196px;width:144px;height:20px;border-radius:4px;background:linear-gradient(#b8956a,#7d5f36);z-index:5"></div></div>
+   <div class="cap"><span class="num">xii.</span>Glass bell jar</div><div class="sub">A miniature under glass, for flagships, landmarks and once-only events.</div></div>
+  <div><div class="fr"><div class="c" style="left:70px;top:150px;width:220px;height:70px;background:#FBFAF7;clip-path:polygon(0 30%,50% 0,100% 30%,50% 60%);box-shadow:0 10px 20px #0002"></div><div class="c" style="left:70px;top:171px;width:220px;height:60px;background:#E9E4DA;clip-path:polygon(0 0,50% 50%,100% 0,100% 40%,50% 90%,0 40%)"></div><img class="c" src="pavilion_c.png" style="left:95px;top:60px;width:170px;transform:perspective(400px) rotateX(10deg);transform-origin:bottom;z-index:3"></div>
+   <div class="cap"><span class="num">xiii.</span>Pop-up book</div><div class="sub">The building unfolds out of the paper map as the camera arrives.</div></div>
+  <div><div class="fr"><div class="c" style="left:105px;top:34px;width:150px;height:170px;background:linear-gradient(135deg,#ffffffaa,#ffffff40);border:1px solid #fff;backdrop-filter:blur(2px);box-shadow:0 20px 30px rgba(0,0,0,.18);z-index:2"></div><img class="c" src="tower_c.png" style="left:140px;top:44px;height:150px;z-index:3;opacity:.95"><div class="c" style="left:105px;top:210px;width:150px;font:500 9px Inter;letter-spacing:.22em;text-align:center;z-index:4">FLAGSHIP</div></div>
+   <div class="cap"><span class="num">xiv.</span>Frosted vitrine</div><div class="sub">A model inside a frosted glass case with an engraved label underneath.</div></div>
+  <div><div class="fr"><div class="c sh" style="left:105px;top:24px;width:150px;background:#fff;border-radius:10px;overflow:hidden"><div class="photo" style="height:90px;background-image:url(townhouse.jpg)"></div><div style="padding:8px 10px;font:400 16px 'Instrument Serif'">Rue Oberkampf<div style="font:300 9px Inter;color:#6E6A63">Open until 22:00</div></div></div><svg class="c" style="left:170px;top:156px" width="20" height="70"><path d="M10 0 C 0 20 20 40 10 70" stroke="#16181D" stroke-width="1" fill="none"/></svg><div class="dot" style="left:175px;top:222px"></div></div>
+   <div class="cap"><span class="num">xv.</span>Tethered card</div><div class="sub">A small card floats on a fine thread above the spot and sways with the camera.</div></div>
+  <div><div class="fr" style="background:url(satbg.jpg) center/cover"><img class="c" src="tower_c.png" style="left:140px;top:10px;height:220px;filter:drop-shadow(30px 20px 14px rgba(0,0,0,.45))"></div>
+   <div class="cap"><span class="num">xvi.</span>Real-scale model</div><div class="sub">The building stands on actual satellite terrain, shadow included, when zoomed in.</div></div>
+ </div>
+</div>
+
+<!-- PANEL C: LANDSCAPE GLOBE -->
+<div class="tile" id="g1">
+ <div class="eb"><span>01b · Globe</span><span>Real Earth</span></div>
+ <h1>The <i>real</i> landscape of Earth.</h1>
+ <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:32px">
+  <div><div style="height:500px;border:1px solid var(--rule);background:#0B0E14;display:flex;align-items:center;justify-content:center"><img src="earth.png" style="width:440px"></div><div class="cap" style="font-size:16px">Satellite</div><div class="sub" style="font-size:13.5px">True-colour satellite imagery (NASA Blue Marble) with soft clouds and a thin atmosphere. Deserts, forests, ice caps and oceans as they really are.</div></div>
+  <div><div style="height:500px;border:1px solid var(--rule);background:#FBFAF7;display:flex;align-items:center;justify-content:center"><img src="earthamericas.png" style="width:440px"></div><div class="cap" style="font-size:16px">Satellite on ivory</div><div class="sub" style="font-size:13.5px">The same real Earth on a light, editorial page. Suits brands that don't want a space-like dark theme.</div></div>
+  <div><div style="height:500px;border:1px solid var(--rule);background:#F5F2EC;display:flex;align-items:center;justify-content:center"><img src="earthrelief.png" style="width:440px"></div><div class="cap" style="font-size:16px">Plaster relief</div><div class="sub" style="font-size:13.5px">Real elevation data shaded into a sculpted, monochrome terrain. Mountain ranges catch the light like a museum model.</div></div>
+ </div>
+ <div class="sub" style="position:absolute;left:80px;bottom:54px;font-size:13px">Rendered here from real NASA imagery and elevation data. The live globe can blend between styles, add the day/night line, and zoom from orbit down to street level.</div>
+</div>
+</body></html>
