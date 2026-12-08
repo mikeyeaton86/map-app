@@ -39,6 +39,7 @@ loads a map from the URL, which is what the generated embed code uses.
 - `src/globe.js` – three.js stage, surfaces, lighting, routes, models, camera flights
 - `src/markers.js` – DOM marker layer (projection, occlusion, declutter, sway)
 - `src/library/` – building library: `landmarks.js` (41 real landmarks, auto-matched to their city), `generic.js` (50 building types × 4 styles × 10 colours), `kit.js` (shared modelling kit), `index.js` (keys, catalogue, normalised models)
+- `src/library/custom.js` – your own glTF/GLB models (photoreal scans, licensed landmarks): upload (kept in IndexedDB) or a public https link (travels with the embed). DRACO and meshopt compression supported; decoder in `public/draco/`.
 - `src/studio.js` – offscreen renderer that shoots photos, die-cut stickers, thumbnails and live turntable frames from any library model
 - `src/main.js` – state, editor, info sheet, embed
 - `tools/grade-bluemarble.py` – cuts and grades the Blue Marble source into `public/tex/` (base + `bm/` tiles)

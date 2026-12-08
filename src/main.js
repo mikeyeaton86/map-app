@@ -2,7 +2,9 @@ import { Globe } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { PALETTES, MARKER_STYLES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
-import { thumb } from './studio.js';
+import { thumb, forget } from './studio.js';
+import { onModelReady } from './library/index.js';
+import { addFile, addUrl, ensure } from './library/custom.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -12,7 +14,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'ivory', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -39,6 +41,13 @@ if (import.meta.env.DEV) window.__globe = globe;
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
 const styleFor = (l) => l.style || S.markerStyle;
+// Your own 3D models arrive asynchronously; redraw whatever shows them.
+let readyT;
+onModelReady((key) => {
+  forget(key);
+  clearTimeout(readyT);
+  readyT = setTimeout(() => { renderScene(); renderList($('.loc.is-open')?.dataset.id); if ($('#picker').open) drawPicker(); }, 30);
+});
 // The title steps back when you zoom into the imagery.
 globe.onFrame(() => { const d = globe.camera.position.length(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
 const pal = () => PALETTES[S.palette] || PALETTES.ivory;
@@ -189,6 +198,7 @@ function renderList(openId) {
           <span class="btn ghost file">Upload photo<input type="file" accept="image/*" data-up="photo"></span>
           <span class="btn ghost file">Upload clip<input type="file" accept="video/mp4,video/webm,video/quicktime" data-up="video"></span>
           <span class="btn ghost file">Upload cut-out PNG<input type="file" accept="image/png,image/webp" data-up="cutout"></span>
+          <span class="btn ghost file">Upload 3D model<input type="file" accept=".glb,.gltf,model/gltf-binary" data-up="model"></span>
         </div>
         <p class="hint">Uploaded clips play in this browser session only in the prototype.</p>
       </div></li>`).join('');
@@ -221,6 +231,7 @@ $('#locList').addEventListener('input', (e) => {
 $('#locList').addEventListener('change', async (e) => {
   const kind = e.target.dataset.up; if (!kind || !e.target.files[0]) return;
   const f = e.target.files[0], l = S.locations.find((x) => x.id === e.target.closest('.loc').dataset.id);
+  if (kind === 'model') { await useModel(() => addFile(f), l); return; }
   if (kind === 'video') l.video = URL.createObjectURL(f);
   else l[kind] = await shrink(f, kind === 'cutout' ? 'image/png' : 'image/jpeg', kind === 'cutout' ? 480 : 900);
   if (kind === 'photo' && !l.cutout) l.cutout = null;
@@ -233,10 +244,27 @@ function buildingButton(l) {
   return `<div class="bld-row"><button class="bld" data-act="pick"><img src="${thumb(b.key)}" alt=""><span><b>${esc(b.name)}</b><small>${esc(b.sub)}</small></span><em>Change</em></button>${offer}</div>`;
 }
 
+/** Add a 3D model (upload or URL) and put it on location `l`. */
+async function useModel(make, l, status) {
+  try {
+    if (status) status.textContent = 'Loading model…';
+    const { id, entry, key } = await make();
+    S.models = { ...S.models, [id]: entry };
+    l.building = key; save(); renderScene(); renderList(l.id);
+    if (status) status.textContent = 'Added. It is now on this location.';
+    if (picker.open) { pickCat = 'Your models'; drawPicker(); }
+    return key;
+  } catch (err) {
+    console.warn(err);
+    const msg = `Couldn't load that model (${err.message || 'unknown error'}). Use a .glb file or a public https link.`;
+    if (status) status.textContent = msg; else alert(msg);
+  }
+}
+
 // ---------- Building library picker ----------
 const picker = $('#picker');
 let pickFor = null, pickCat = 'All';
-const CATS = ['All', 'Landmarks', ...CATEGORIES];
+const CATS = ['All', 'Landmarks', ...CATEGORIES, 'Your models'];
 $('#pkCats').innerHTML = CATS.map((c) => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('');
 const thumbQueue = [];
 const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); thumbQueue.push(e.target); } }, { root: $('#pkGrid') });
@@ -254,16 +282,17 @@ function drawPicker() {
   const items = catalogue().filter((it) => (pickCat === 'All' || it.category === pickCat) && (!q || `${it.name} ${it.sub}`.toLowerCase().includes(q)));
   $('#pkCount').textContent = `${items.length} building${items.length === 1 ? '' : 's'}`;
   $('#pkGrid').innerHTML = items.map((it) => {
-    const on = it.key.startsWith('lm:') ? cur.key === it.key : cur.type === 'g' && cur.id === it.id;
+    const on = it.key.startsWith('g:') ? cur.type === 'g' && cur.id === it.id : cur.key === it.key;
     return `<button class="pk${on ? ' is-on' : ''}" data-key="${it.key}"><img data-key="${it.key}" alt=""><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></button>`;
-  }).join('') || '<p class="hint">Nothing matches. Try a city or a type such as tower, church or stadium.</p>';
+  }).join('') || (pickCat === 'Your models' ? '<p class="hint">No models yet. Upload a .glb file or paste a link above: a photoreal scan or a licensed landmark model.</p>' : '<p class="hint">Nothing matches. Try a city or a type such as tower, church or stadium.</p>');
+  $('#pkAdd').hidden = pickCat !== 'Your models';
   $$('#pkGrid img').forEach((img) => io.observe(img));
   drawRefine();
 }
 function drawRefine() {
   const cur = parseKey(pickFor.building), box = $('#pkRefine');
   const i = info(cur.key);
-  if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>Landmark · ${esc(i.sub)}</small></span></div>`; return; }
+  if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${cur.type === 'm' ? 'Your 3D model' : 'Landmark · ' + esc(i.sub)}</small></span></div>`; return; }
   const v = [...Array(VARIANTS).keys()].map((n) => { const k = `g:${cur.id}:${n}${cur.color ? ':' + cur.color : ''}`; return `<button class="pk-v${n === cur.variant ? ' is-on' : ''}" data-set="${k}" aria-label="Style ${n + 1}"><img src="${thumb(k)}" alt=""></button>`; }).join('');
   const accent = S.accent || pal().accent;
   const c = ['', ...new Set([accent.toLowerCase(), ...PALETTE])].map((col) => { const k = `g:${cur.id}:${cur.variant}${col ? ':' + col : ''}`; return `<button class="pk-c${(cur.color || '') === col ? ' is-on' : ''}" data-set="${k}" style="--c:${col || 'transparent'}" aria-label="${col ? 'Colour ' + col : 'Original colours'}"></button>`; }).join('');
@@ -271,12 +300,19 @@ function drawRefine() {
 }
 function applyBuilding(key) {
   pickFor.building = key; save(); renderScene(); drawRefine();
-  $$('#pkGrid .pk').forEach((b) => { const p = parseKey(b.dataset.key), cur = parseKey(key); b.classList.toggle('is-on', p.type === 'lm' ? p.key === cur.key : cur.type === 'g' && p.id === cur.id); });
+  $$('#pkGrid .pk').forEach((b) => { const p = parseKey(b.dataset.key), cur = parseKey(key); b.classList.toggle('is-on', p.type !== 'g' ? p.key === cur.key : cur.type === 'g' && p.id === cur.id); });
 }
 $('#pkGrid').addEventListener('click', (e) => { const b = e.target.closest('.pk'); if (!b) return; const p = parseKey(b.dataset.key), cur = parseKey(pickFor.building); applyBuilding(p.type === 'g' && cur.type === 'g' && cur.color ? `${b.dataset.key}:${cur.color}` : b.dataset.key); });
 $('#pkRefine').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (b) applyBuilding(b.dataset.set); });
 $('#pkCats').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { pickCat = b.dataset.c; drawPicker(); } });
 $('#pkSearch').addEventListener('input', drawPicker);
+$('#pkFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) useModel(() => addFile(f), pickFor, $('#pkStatus')); e.target.value = ''; });
+$('#pkUrlForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const url = $('#pkUrl').value.trim();
+  if (!url.startsWith('https://')) { $('#pkStatus').textContent = 'Paste a public https link to a .glb file.'; return; }
+  useModel(() => addUrl(url), pickFor, $('#pkStatus')).then((k) => { if (k) $('#pkUrl').value = ''; });
+});
 const closePicker = () => { picker.close?.() ?? picker.removeAttribute('open'); renderList(pickFor?.id); };
 $('#pkDone').onclick = closePicker; $('#pkClose').onclick = closePicker;
 picker.addEventListener('cancel', (e) => { e.preventDefault(); closePicker(); });
@@ -427,3 +463,6 @@ $$('.g-satellite').forEach((n) => (n.style.backgroundImage = `radial-gradient(ci
 $$('.g-relief').forEach((n) => (n.style.background = 'radial-gradient(circle at 35% 30%, #fff, #d9d3c8 70%, #b9b1a3)'));
 $$('.g-atlas').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), radial-gradient(circle at 35% 30%, #f3efe6, #d6cfc2)'));
 globe.ready.then(() => { $('#loading').classList.add('done'); frameAll(); });
+
+// Load any 3D models this map uses.
+ensure(S.models);

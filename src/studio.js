@@ -73,6 +73,11 @@ function shoot(key, w, h, mode, t = 0) {
 }
 
 const urlCache = new Map();
+/** Drop renders of `key` (a custom model finished loading). */
+export function forget(key) {
+  for (const k of [...urlCache.keys()]) if (k.slice(1) === key) urlCache.delete(k);
+  if (st?.modelKey === key) st.modelKey = '';
+}
 const memo = (k, f) => { if (!urlCache.has(k)) urlCache.set(k, f()); return urlCache.get(k); };
 
 export const photo = (key) => memo(`p${key}`, () => shoot(key, 640, 480, 'photo').toDataURL('image/jpeg', 0.88));

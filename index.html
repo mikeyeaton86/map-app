@@ -112,6 +112,11 @@
     <input id="pkSearch" placeholder="Search landmarks, cities or types" autocomplete="off">
     <div class="pk-cats" id="pkCats"></div>
   </div>
+  <div class="pk-add" id="pkAdd" hidden>
+    <span class="btn ghost file">Upload .glb<input type="file" id="pkFile" accept=".glb,.gltf,model/gltf-binary"></span>
+    <form id="pkUrlForm"><input id="pkUrl" type="url" placeholder="or paste a link to a .glb (https://…)"><button class="btn ghost">Add</button></form>
+    <p class="hint" id="pkStatus">Photoreal scans and licensed landmark models work best as GLB under 20 MB. Links travel with your embed; uploads stay in this browser.</p>
+  </div>
   <p class="hint pk-count" id="pkCount"></p>
   <div class="pk-grid" id="pkGrid"></div>
   <div class="pk-foot"><div class="pk-refine" id="pkRefine"></div><button class="btn" id="pkDone">Done</button></div>
