@@ -17,9 +17,10 @@ loads a map from the URL, which is what the generated embed code uses.
 
 ## What's in it
 
-- **Globes**: Satellite (NASA Blue Marble true colour, bump-mapped terrain, thin atmosphere),
-  Plaster relief (hillshade baked from the topography map in the palette colours) and Atlas
-  (flat land, hairline coasts, graticule).
+- **Globes**: Satellite (NASA Blue Marble at full 21600 x 10800 resolution: an 8K base on desktop,
+  4K on phones, plus 2700 px tiles that stream in as you zoom), Plaster relief (hillshade baked
+  from NASA's 10K topography, soft-lit into the palette colour, Natural Earth 1:10m coastlines) and
+  Atlas (flat land, hairline 1:10m coasts, graticule).
 - **Hero markers**: Tethered card (sways on its thread as the globe moves), Cut-out sticker
   (die-cut white edge, peels up on hover), Real-scale model (3D building standing on the terrain,
   leaning toward the viewer like a pop-up), Moving photo (looping clip in a framed print with a
@@ -39,6 +40,8 @@ loads a map from the URL, which is what the generated embed code uses.
 - `src/markers.js` – DOM marker layer (projection, occlusion, declutter, sway)
 - `src/buildings.js` – procedural building miniatures (shared by the live models and the asset renderer)
 - `src/main.js` – state, editor, info sheet, embed
+- `tools/grade-bluemarble.py` – cuts and grades the Blue Marble source into `public/tex/` (base + `bm/` tiles)
+- `tools/hillshade.py` – bakes `public/tex/relief-{8,4}k.jpg` from the NASA topography map
 - `tools/render-assets.mjs` – shoots `public/assets/buildings/*` (photo, sticker, clip) with Playwright + ffmpeg
 - `design/` – mood boards and render scripts
 
@@ -46,8 +49,8 @@ loads a map from the URL, which is what the generated embed code uses.
 
 - Sample photos and clips are rendered miniatures; real photos drop in per location.
   Automatic background removal for stickers would come from an image API.
-- Close-up zoom uses the 4K Blue Marble texture; production would stream satellite tiles
-  (Mapbox, Cesium or Google 3D Tiles) and real building footprints for the model marker.
+- Close-up zoom tops out at Blue Marble's 500 m per pixel. Street-level detail would need a commercial
+  tile service (Mapbox, Cesium or Google 3D Tiles), which also brings real building footprints.
 - Uploaded clips are kept for the browser session only; a real backend would host media.
 
-Imagery: NASA Visible Earth, Blue Marble (via the three-globe example assets).
+Imagery: NASA Visible Earth, Blue Marble Next Generation (Aug 2004) and NASA topography. Coastlines: Natural Earth via world-atlas.

@@ -6,6 +6,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { feature } from 'topojson-client';
+import landUrl from 'world-atlas/land-10m.json?url';
 import { makeBuilding } from './buildings.js';
 
 const DEG = Math.PI / 180;
@@ -93,55 +95,83 @@ export class Globe {
     this.renderer.setAnimationLoop(() => this.tick());
   }
 
+  texFrom(img, srgb = true) {
+    const t = new THREE.Texture(img);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    t.needsUpdate = true;
+    return t;
+  }
+
   async loadTextures() {
-    const [day, topo, water] = await Promise.all(['tex/earth-blue-marble.jpg', 'tex/earth-topology.png', 'tex/earth-water.png'].map((f) => loadImage(this.base + f)));
-    this.dayTex = new THREE.Texture(day); this.dayTex.colorSpace = THREE.SRGBColorSpace; this.dayTex.needsUpdate = true;
-    this.dayTex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    this.topoTex = new THREE.Texture(topo); this.topoTex.needsUpdate = true;
-    // Sample height + water mask once, at the topology resolution, for the painted styles.
-    const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(topo, 0, 0, W, H); this.height = g.getImageData(0, 0, W, H).data;
-    g.drawImage(water, 0, 0, W, H); this.water = g.getImageData(0, 0, W, H).data;
-    this.texW = W; this.texH = H;
+    // 8K base textures on desktops and tablets. Phones (and iOS's canvas size cap) get 4K;
+    // they still go sharp up close through the streamed tiles.
+    const maxTex = this.renderer.capabilities.maxTextureSize;
+    this.hiRes = maxTex >= 8192 && Math.min(screen.width, screen.height) >= 700 && Math.min(screen.width, screen.height) * devicePixelRatio >= 900;
+    const [day, topo] = await Promise.all(['tex/earth-blue-marble.jpg', 'tex/earth-topology.png'].map((f) => loadImage(this.base + f)));
+    this.dayTex = this.texFrom(day);
+    this.topoTex = this.texFrom(topo, false);
+    if (this.hiRes) {
+      // Upgrade to the 8K NASA Blue Marble once the first frame is up.
+      loadImage(this.base + 'tex/earth-8k.jpg').then((img) => {
+        const t = this.texFrom(img);
+        const old = this.dayTex; this.dayTex = t;
+        if (this.sphere.material.map === old) { this.sphere.material.map = t; this.sphere.material.needsUpdate = true; }
+        old.dispose();
+      }).catch(() => {});
+    }
+  }
+
+  /** Natural Earth 1:10m land polygons, used for crisp coastlines on the painted globes. */
+  landPolys() {
+    return (this._land ||= fetch(landUrl).then((r) => r.json()).then((topo) => {
+      const f = feature(topo, topo.objects.land);
+      return f.features.flatMap((x) => (x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates));
+    }));
   }
 
   /** Paints an equirectangular texture for the relief and atlas styles in the given palette. */
-  paint(style, pal) {
-    const W = this.texW, H = this.texH, hgt = this.height, wat = this.water;
+  async paint(style, pal) {
+    const polys = await this.landPolys().catch(() => null);
+    const W = this.hiRes ? 8192 : 4096, H = W / 2;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
-    const img = g.createImageData(W, H), d = img.data;
-    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    const land = hex(pal.land), sea = hex(pal.sea), coast = hex(pal.coast);
-    const lx = -0.6, ly = -0.65, lz = 0.48; // light direction for baked hillshade
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = (y * W + x) * 4;
-        const w = wat[i] / 255;
-        let r, gg, b;
-        if (style === 'relief') {
-          const xr = (x + 1) % W, yd = Math.min(H - 1, y + 1);
-          const dx = (hgt[(y * W + xr) * 4] - hgt[i]) * 0.045, dy = (hgt[(yd * W + x) * 4] - hgt[i]) * 0.045;
-          const len = Math.hypot(dx, dy, 1);
-          const shade = Math.max(0, (-dx * lx - dy * ly + lz) / len) / lz;
-          const s = 0.58 + 0.5 * Math.min(1.3, shade) + hgt[i] / 2000;
-          const k = 1 - w;
-          r = (land[0] * s) * k + sea[0] * w; gg = (land[1] * s) * k + sea[1] * w; b = (land[2] * s) * k + sea[2] * w;
-        } else {
-          r = land[0] * (1 - w) + sea[0] * w; gg = land[1] * (1 - w) + sea[1] * w; b = land[2] * (1 - w) + sea[2] * w;
+    g.fillStyle = pal.sea; g.fillRect(0, 0, W, H);
+
+    // Land fill: hillshade (relief) or flat colour (atlas), clipped to the vector coastline.
+    const shade = style === 'relief' ? await (this._shade ||= loadImage(`${this.base}tex/relief-${this.hiRes ? 8 : 4}k.jpg`)).catch(() => null) : null;
+    const path = new Path2D();
+    if (polys) {
+      for (const poly of polys) for (const ring of poly) {
+        // Unwrap rings that cross the antimeridian, close pole-encircling rings via the pole,
+        // then draw each ring at -360/0/+360 so nothing smears across the map.
+        const pts = []; let off = 0, prev = ring[0][0];
+        for (const [lon, lat] of ring) { if (lon - prev > 180) off -= 360; else if (prev - lon > 180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+        const wrap = Math.round((pts[pts.length - 1][0] - pts[0][0]) / 360);
+        if (wrap) { const pole = pts.reduce((a, p) => a + p[1], 0) < 0 ? -90 : 90; pts.push([pts[pts.length - 1][0], pole], [pts[0][0], pole]); }
+        for (const shift of [-360, 0, 360]) {
+          pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * W, y = ((90 - lat) / 180) * H; k ? path.lineTo(x, y) : path.moveTo(x, y); });
+          path.closePath();
         }
-        // Hairline coast: water mask gradient.
-        if (x > 0 && y > 0) {
-          const e = Math.abs(wat[i] - wat[i - 4]) + Math.abs(wat[i] - wat[i - W * 4]);
-          if (e > 90) { const m = style === 'atlas' ? 0.85 : 0.35; r = r * (1 - m) + coast[0] * m; gg = gg * (1 - m) + coast[1] * m; b = b * (1 - m) + coast[2] * m; }
-        }
-        d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
       }
+      g.save(); g.clip(path, 'evenodd');
     }
-    g.putImageData(img, 0, 0);
+    g.fillStyle = pal.land; g.fillRect(0, 0, W, H);
+    if (shade) {
+      // Hillshade baked offline from NASA 10K topography; 50% grey is flat, so soft-light keeps the palette colour.
+      g.globalCompositeOperation = pal.dark ? 'overlay' : 'soft-light';
+      g.imageSmoothingQuality = 'high'; g.drawImage(shade, 0, 0, W, H);
+      if (!pal.dark) g.drawImage(shade, 0, 0, W, H); // second pass: deeper relief on pale palettes
+      g.globalCompositeOperation = 'source-over';
+    }
+    if (polys) {
+      g.restore();
+      g.strokeStyle = pal.coast; g.lineJoin = 'round';
+      g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : 1.1); g.globalAlpha = style === 'atlas' ? 0.9 : 0.55;
+      g.stroke(path); g.globalAlpha = 1;
+    }
     if (style === 'atlas') {
-      g.strokeStyle = pal.grat; g.lineWidth = 1.2;
+      g.strokeStyle = pal.grat; g.lineWidth = W / 4096;
       for (let lon = -180; lon <= 180; lon += 15) { const x = ((lon + 180) / 360) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (let lat = -75; lat <= 75; lat += 15) { const y = ((90 - lat) / 180) * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     }
@@ -151,21 +181,84 @@ export class Globe {
   }
 
   async setSurface(style, pal) {
+    const token = (this.surfaceToken = {});
+    this.surface = style;
     await this.ready;
     const m = this.sphere.material;
-    if (this.painted) { this.painted.dispose(); this.painted = null; }
+    const old = this.painted;
     if (style === 'satellite') {
+      this.painted = null;
       m.map = this.dayTex; m.bumpMap = this.topoTex; m.bumpScale = 3; m.roughness = 0.9; m.toneMapped = true;
       this.atmo.visible = true; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
     } else {
-      this.painted = this.paint(style, pal);
+      const painted = await this.paint(style, pal);
+      if (this.surfaceToken !== token) { painted.dispose(); return; }
+      this.painted = painted;
+      if (old === painted) return;
       // Painted styles skip tone mapping so palette colours land exactly as specified.
-      m.map = this.painted; m.bumpMap = style === 'relief' ? this.topoTex : null; m.bumpScale = 1.5; m.roughness = 1; m.toneMapped = false;
+      m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
       this.atmo.visible = false;
       this.amb.intensity = style === 'atlas' ? 1.95 : 1.3; this.key.intensity = style === 'atlas' ? 1.15 : 1.9; this.fill.intensity = 0.15;
     }
     m.needsUpdate = true;
+    if (old && old !== this.painted) old.dispose();
+  }
+
+  // ---------- Full-resolution satellite tiles ----------
+  // The 21600 x 10800 NASA Blue Marble is cut into 8 x 4 tiles of 2700 px. Tiles facing the
+  // camera stream in once you zoom past the overview, and drop out of memory when far away.
+  updateTiles(now) {
+    if (now - (this.tileT || 0) < 200) return;
+    this.tileT = now;
+    if (!this.tiles) {
+      this.tiles = [];
+      this.tileGroup = new THREE.Group(); this.world.add(this.tileGroup);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) {
+        const lat = 90 - (j + 0.5) * 45, lon = -180 + (i + 0.5) * 45;
+        const pts = [];
+        for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) pts.push(llToVec(90 - (j + a / 6) * 45, -180 + (i + b / 6) * 45));
+        this.tiles.push({ i, j, c: llToVec(lat, lon).normalize(), pts, mesh: null, tex: null, loading: false, used: 0 });
+      }
+    }
+    const dist = this.camera.position.length();
+    const want = this.surface === 'satellite' && dist < 2.7;
+    const camDir = this.camera.position.clone().normalize();
+    let loading = this.tiles.filter((t) => t.loading).length;
+    // A tile is needed if any of its sample points is on screen and facing us, or the screen centre lands on it.
+    const camPos = this.camera.position, p = new THREE.Vector3();
+    const onScreen = (t) => t.pts.some((v) => {
+      if (v.dot(p.copy(camPos).sub(v)) <= 0) return false;
+      p.copy(v).project(this.camera);
+      return Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1;
+    });
+    const centre = vecToLL(camDir);
+    const ci = Math.min(7, Math.floor((centre.lon + 180) / 45)), cj = Math.min(3, Math.floor((90 - centre.lat) / 45));
+    // Nearest tiles first.
+    const order = [...this.tiles].sort((a, b) => b.c.dot(camDir) - a.c.dot(camDir));
+    for (const t of order) {
+      // A tile spans 45 degrees; its centre can sit well behind the limb while an edge is visible.
+      const vis = want && ((t.i === ci && t.j === cj) || onScreen(t));
+      if (vis) {
+        t.used = now;
+        if (!t.tex && !t.loading && loading < 3) {
+          t.loading = true; loading++;
+          loadImage(`${this.base}tex/bm/${t.j}-${t.i}.jpg`).then((img) => {
+            t.tex = this.texFrom(img); t.loading = false;
+            // No bump here: the full-res imagery already carries its own terrain shading.
+            const mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+            t.mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4), mat);
+            this.tileGroup.add(t.mesh);
+          }).catch(() => { t.loading = false; });
+        }
+      }
+      if (t.mesh) t.mesh.visible = vis;
+      // Free tiles unused for a while (sooner when many are resident, to spare phone memory).
+      if (t.mesh && !vis && now - t.used > (this.tileGroup.children.length > 8 ? 2000 : 20000)) {
+        this.tileGroup.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); t.tex.dispose();
+        t.mesh = null; t.tex = null;
+      }
+    }
   }
 
   resize() {
@@ -287,6 +380,7 @@ export class Globe {
     }
     this.controls.update();
     this.applyInset();
+    this.updateTiles(now);
 
     const dist = this.camera.position.length();
     // Routes: draw on, then a travelling bead loops along each leg.

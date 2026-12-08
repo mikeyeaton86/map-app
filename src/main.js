@@ -34,9 +34,12 @@ const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { local
 // ---------- Stage ----------
 const app = $('#app'), stage = $('#stage');
 const globe = new Globe($('#gl'), BASE);
+if (import.meta.env.DEV) window.__globe = globe;
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
 const styleFor = (l) => l.style || S.markerStyle;
+// The title steps back when you zoom into the imagery.
+globe.onFrame(() => { const d = globe.camera.position.length(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
 const pal = () => PALETTES[S.palette] || PALETTES.ivory;
 
 function applyTheme() {
