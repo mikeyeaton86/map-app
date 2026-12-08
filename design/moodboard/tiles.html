@@ -1,0 +1,221 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;font-family:Inter,sans-serif}
+.tile{width:1600px;height:1000px;position:relative;overflow:hidden;padding:64px 72px;color:#EAF0FF;background:#0A0E1F}
+.eyebrow{font:500 18px 'Space Grotesk';letter-spacing:.2em;text-transform:uppercase;color:#7C8BB8}
+h1{font:800 64px Syne;letter-spacing:-.01em;margin:10px 0 36px}
+.lbl{font:600 18px 'Space Grotesk';margin-top:16px}
+.sub{font:400 15px Inter;color:#9AA6CC;margin-top:4px;line-height:1.4}
+.grid{display:grid;gap:28px}
+/* palettes */
+.pal{border-radius:24px;padding:28px;height:330px;display:flex;flex-direction:column;justify-content:space-between}
+.sw{display:flex;gap:10px}.sw div{flex:1;height:70px;border-radius:14px;display:flex;align-items:flex-end;padding:8px;font:500 12px 'Space Grotesk'}
+.grad{height:70px;border-radius:14px}
+.pname{font:800 34px Syne}
+/* markers */
+.mk{height:300px;border-radius:24px;background:radial-gradient(circle at 50% 120%,#1d2a5c,#0b1028 70%);display:flex;align-items:center;justify-content:center;position:relative}
+.ring{position:absolute;border-radius:50%;border:2px solid}
+/* globe */
+.globe{border-radius:50%;position:absolute}
+.card{border-radius:24px;position:absolute}
+</style></head><body>
+
+<!-- 1 COVER -->
+<div class="tile" id="t1" style="background:radial-gradient(1200px 700px at 75% 60%,#2b1b6e 0%,#0A0E1F 60%)">
+ <svg style="position:absolute;right:-80px;top:120px" width="900" height="900" viewBox="0 0 900 900">
+  <defs><radialGradient id="g1" cx="35%" cy="30%"><stop offset="0" stop-color="#3a4fd1"/><stop offset=".6" stop-color="#141a52"/><stop offset="1" stop-color="#070a20"/></radialGradient>
+  <linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#00F0FF"/><stop offset="1" stop-color="#FF3DCB"/></linearGradient></defs>
+  <circle cx="450" cy="450" r="360" fill="url(#g1)"/>
+  <g stroke="#6f86ff" stroke-opacity=".25" fill="none"><ellipse cx="450" cy="450" rx="360" ry="120"/><ellipse cx="450" cy="450" rx="360" ry="240"/><ellipse cx="450" cy="450" rx="120" ry="360"/><ellipse cx="450" cy="450" rx="240" ry="360"/><line x1="90" y1="450" x2="810" y2="450"/></g>
+  <path d="M250 380 Q 380 180 520 330" stroke="url(#arc)" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M520 330 Q 650 300 640 520" stroke="url(#arc)" stroke-width="5" fill="none" stroke-dasharray="2 14" stroke-linecap="round"/>
+  <path d="M640 520 Q 520 700 360 600" stroke="url(#arc)" stroke-width="5" fill="none" stroke-linecap="round" opacity=".6"/>
+  <g fill="#00F0FF"><circle cx="250" cy="380" r="9"/><circle cx="250" cy="380" r="22" fill="none" stroke="#00F0FF" opacity=".5"/></g>
+  <g fill="#FF3DCB"><circle cx="520" cy="330" r="9"/><circle cx="520" cy="330" r="26" fill="none" stroke="#FF3DCB" opacity=".4"/></g>
+  <g fill="#FFD23F"><circle cx="640" cy="520" r="9"/></g><g fill="#7CFFB2"><circle cx="360" cy="600" r="9"/></g>
+ </svg>
+ <div class="eyebrow">Mood board · v1 · Dec 2026</div>
+ <h1 style="font-size:92px;line-height:1.08;margin-top:24px">Your world,<br>pinned &amp;<br>in motion.</h1>
+ <div style="width:620px;font:400 22px/1.5 Inter;color:#B7C2E8">Visual direction for a customizable 3D map embed: animated markers, routes between venues or stores, branded colour and texture, and tap-for-details cards that work on any screen.</div>
+ <div style="position:absolute;left:72px;bottom:64px;display:flex;gap:40px;font:500 16px 'Space Grotesk';color:#7C8BB8">
+  <span>01 Globe styles</span><span>02 Markers</span><span>03 Routes</span><span>04 Colour &amp; texture</span><span>05 Info cards</span><span>06 Type</span></div>
+</div>
+
+<!-- 2 THREE DIRECTIONS / PALETTES -->
+<div class="tile" id="t2">
+ <div class="eyebrow">04 · Colour, gradient &amp; texture</div><h1>Three starting moods</h1>
+ <div class="grid" style="grid-template-columns:1fr 1fr 1fr">
+  <div><div class="pal" style="background:linear-gradient(160deg,#0B0F2A,#1B0F3D)">
+    <div><div class="pname">Night Pulse</div><div class="sub" style="color:#AAB4E0">Dark globe, neon arcs, glow. Tours &amp; nightlife.</div></div>
+    <div class="grad" style="background:linear-gradient(90deg,#00F0FF,#7B5CFF,#FF3DCB)"></div>
+    <div class="sw"><div style="background:#0B0F2A;border:1px solid #2a3166">#0B0F2A</div><div style="background:#00F0FF;color:#002">#00F0FF</div><div style="background:#7B5CFF">#7B5CFF</div><div style="background:#FF3DCB">#FF3DCB</div></div>
+  </div><div class="lbl">Texture: emissive glow, bloom, star dust</div></div>
+  <div><div class="pal" style="background:linear-gradient(160deg,#FFE9DD,#FFD6E8);color:#2B1A3A">
+    <div><div class="pname">Clay Pop</div><div class="sub" style="color:#6B4D6E">Soft matte 3D, pastel, playful. Retail &amp; food.</div></div>
+    <div class="grad" style="background:linear-gradient(90deg,#FF8A65,#FFB3D1,#9AD8FF)"></div>
+    <div class="sw"><div style="background:#FFF6EE;color:#2B1A3A">#FFF6EE</div><div style="background:#FF8A65">#FF8A65</div><div style="background:#FFB3D1;color:#2B1A3A">#FFB3D1</div><div style="background:#5B6CFF">#5B6CFF</div></div>
+  </div><div class="lbl">Texture: matte clay, soft AO shadow, grain</div></div>
+  <div><div class="pal" style="background:linear-gradient(135deg,#C9F7FF,#E8D2FF 40%,#FFE3F1 70%,#D6FFE9);color:#1A1B2E">
+    <div><div class="pname">Holo Atlas</div><div class="sub" style="color:#4B4D70">Iridescent glass &amp; chrome. Premium launches.</div></div>
+    <div class="grad" style="background:linear-gradient(90deg,#B8FFF2,#C7B8FF,#FFB8E6,#FFF3B8)"></div>
+    <div class="sw"><div style="background:#F4F6FF;color:#1A1B2E">#F4F6FF</div><div style="background:#1A1B2E">#1A1B2E</div><div style="background:#C7B8FF;color:#1A1B2E">#C7B8FF</div><div style="background:#B8FFF2;color:#1A1B2E">#B8FFF2</div></div>
+  </div><div class="lbl">Texture: glass, chrome, holographic foil</div></div>
+ </div>
+ <div style="margin-top:44px;display:flex;gap:22px;align-items:center">
+  <div class="eyebrow" style="width:220px">Material swatches</div>
+  <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#ffb08f 18%,#e8664a 60%,#8a2e1f)"></div>
+  <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd9e8,#f7a8c8 45%,#c06d94)"></div>
+  <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff 0,#dfe6ff 12%,#7d8ab3 45%,#1d2236 70%,#a7b4e6 90%)"></div>
+  <div style="width:110px;height:110px;border-radius:50%;background:conic-gradient(from 200deg,#b8fff2,#c7b8ff,#ffb8e6,#fff3b8,#b8fff2);box-shadow:inset -12px -16px 30px rgba(0,0,0,.25),inset 10px 10px 30px rgba(255,255,255,.6)"></div>
+  <div style="width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#00F0FF 0,#004a66 55%,#0A0E1F 72%);box-shadow:0 0 50px #00F0FF88"></div>
+  <div style="width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 0 30px rgba(255,255,255,.25)"></div>
+  <div class="sub" style="width:240px">Clay · Soft matte · Chrome · Holo · Emissive · Glass. User picks a material per marker set.</div>
+ </div>
+</div>
+
+<!-- 3 MARKERS -->
+<div class="tile" id="t3">
+ <div class="eyebrow">02 · Marker styles</div><h1>Any shape can be a pin</h1>
+ <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+  <div><div class="mk">
+    <div class="ring" style="width:150px;height:46px;border-color:#FF3DCB55;top:205px"></div><div class="ring" style="width:90px;height:28px;border-color:#FF3DCB99;top:214px"></div>
+    <svg width="110" height="150" viewBox="0 0 110 150" style="margin-top:-60px"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7AE0"/><stop offset="1" stop-color="#7B5CFF"/></linearGradient></defs><path d="M55 145 C55 145 8 85 8 52 a47 47 0 1 1 94 0 C102 85 55 145 55 145Z" fill="url(#pg)"/><circle cx="55" cy="52" r="18" fill="#fff"/><ellipse cx="38" cy="30" rx="12" ry="7" fill="#fff" opacity=".45"/></svg>
+  </div><div class="lbl">Classic pin · drop + bounce</div><div class="sub">Falls in with squash-and-stretch, ripple rings on landing.</div></div>
+  <div><div class="mk">
+    <svg width="200" height="220" viewBox="0 0 200 220"><g transform="translate(100 120)"><polygon points="0,-90 50,-65 50,35 0,60 -50,35 -50,-65" fill="none"/><polygon points="-50,-65 0,-40 0,60 -50,35" fill="#5B6CFF"/><polygon points="0,-40 50,-65 50,35 0,60" fill="#3B46C9"/><polygon points="0,-90 50,-65 0,-40 -50,-65" fill="#9AA6FF"/><g fill="#FFE27A"><rect x="-40" y="-40" width="10" height="12" transform="skewY(27)"/><rect x="-24" y="-32" width="10" height="12" transform="skewY(27)"/><rect x="-40" y="-14" width="10" height="12" transform="skewY(27)"/><rect x="-24" y="-6" width="10" height="12" transform="skewY(27)"/></g><ellipse cx="0" cy="72" rx="70" ry="16" fill="#000" opacity=".35"/></g></svg>
+  </div><div class="lbl">3D building · rise from ground</div><div class="sub">Low-poly store or venue extrudes up as the camera arrives.</div></div>
+  <div><div class="mk">
+    <div style="font-size:110px;filter:drop-shadow(0 18px 18px rgba(0,0,0,.5))">🎸</div>
+    <div class="ring" style="width:120px;height:30px;border:none;background:radial-gradient(#000a,transparent 70%);top:230px"></div>
+  </div><div class="lbl">Emoji · float + bob</div><div class="sub">Any emoji, idle hover loop, spins on tap. 🎤 🍔 ☕ 🛍️ 🏟️</div></div>
+  <div><div class="mk">
+    <div class="ring" style="width:220px;height:220px;border-color:#00F0FF22"></div><div class="ring" style="width:150px;height:150px;border-color:#00F0FF55"></div><div class="ring" style="width:84px;height:84px;border-color:#00F0FFaa"></div>
+    <div style="width:30px;height:30px;border-radius:50%;background:#00F0FF;box-shadow:0 0 40px #00F0FF,0 0 90px #00F0FF"></div>
+  </div><div class="lbl">Beacon dot · sonar pulse</div><div class="sub">Minimal glowing dot with expanding rings. Scales to 1,000+ points.</div></div>
+  <div><div class="mk">
+    <div style="width:4px;height:200px;background:linear-gradient(#FFD23F00,#FFD23F);position:absolute;top:30px;filter:blur(1px);box-shadow:0 0 30px #FFD23F"></div>
+    <div style="width:120px;height:120px;border-radius:30px;background:linear-gradient(145deg,#FFE27A,#FF9F1C);display:flex;align-items:center;justify-content:center;font:800 64px Syne;color:#2B1A00;transform:rotate(-8deg);box-shadow:0 20px 40px #0008;margin-top:40px">★</div>
+  </div><div class="lbl">Glyph badge · light beam</div><div class="sub">Any icon, letter or logo on a shaped badge; beam marks the spot from afar.</div></div>
+  <div><div class="mk">
+    <div style="display:flex;gap:-10px;align-items:flex-end">
+     <div style="width:80px;height:80px;border-radius:50%;background:#FF8A65;display:flex;align-items:center;justify-content:center;font:700 28px 'Space Grotesk';color:#fff;box-shadow:0 0 0 8px #FF8A6533">12</div>
+     <div style="width:50px;height:50px;border-radius:50%;background:#FFB3D1;margin-left:18px;display:flex;align-items:center;justify-content:center;font:700 18px 'Space Grotesk';color:#2B1A3A">4</div>
+     <div style="width:36px;height:36px;border-radius:50%;background:#9AD8FF;margin-left:14px"></div></div>
+  </div><div class="lbl">Clusters · count bubbles</div><div class="sub">Zoomed out, nearby stores merge into a count that splits apart on zoom.</div></div>
+ </div>
+</div>
+
+<!-- 4 ROUTES -->
+<div class="tile" id="t4">
+ <div class="eyebrow">03 · Route animation</div><h1>How the journey draws itself</h1>
+ <svg width="1456" height="720" viewBox="0 0 1456 720">
+  <defs><linearGradient id="r1" x1="0" x2="1"><stop offset="0" stop-color="#00F0FF" stop-opacity="0"/><stop offset="1" stop-color="#00F0FF"/></linearGradient>
+  <linearGradient id="r2" x1="0" x2="1"><stop offset="0" stop-color="#FF3DCB"/><stop offset="1" stop-color="#7B5CFF"/></linearGradient>
+  <filter id="gl"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <g font-family="Space Grotesk" font-size="22" font-weight="600" fill="#EAF0FF">
+   <rect x="0" y="0" width="700" height="330" rx="24" fill="#10163a"/>
+   <path d="M60 260 Q 350 -40 640 260" stroke="#ffffff22" stroke-width="3" fill="none" stroke-dasharray="6 10"/>
+   <path d="M60 260 Q 220 70 420 110" stroke="url(#r1)" stroke-width="8" fill="none" stroke-linecap="round" filter="url(#gl)"/>
+   <circle cx="420" cy="110" r="10" fill="#fff" filter="url(#gl)"/>
+   <text x="30" y="305">A · Comet arc</text><text x="230" y="305" font-size="16" font-weight="400" fill="#9AA6CC">glowing head, fading tail, flies city to city</text>
+   <rect x="756" y="0" width="700" height="330" rx="24" fill="#10163a"/>
+   <path d="M816 250 C 900 80 1000 80 1060 170 S 1250 260 1390 90" stroke="url(#r2)" stroke-width="6" fill="none" stroke-dasharray="1 18" stroke-linecap="round"/>
+   <g fill="#FF3DCB"><circle cx="816" cy="250" r="16"/><circle cx="1060" cy="170" r="16" fill="#B04CF0"/><circle cx="1390" cy="90" r="16" fill="#7B5CFF"/></g>
+   <g fill="#fff" font-size="16" text-anchor="middle"><text x="816" y="256">1</text><text x="1060" y="176">2</text><text x="1390" y="96">3</text></g>
+   <text x="786" y="305">B · Numbered tour hop</text><text x="1040" y="305" font-size="16" font-weight="400" fill="#9AA6CC">dotted trail, stops counted in order</text>
+   <rect x="0" y="380" width="700" height="330" rx="24" fill="#FFF1E8"/>
+   <path d="M70 620 Q 200 440 360 540 T 640 470" stroke="#FF8A65" stroke-width="22" fill="none" stroke-linecap="round" opacity=".25"/>
+   <path d="M70 620 Q 200 440 360 540 T 640 470" stroke="#FF8A65" stroke-width="10" fill="none" stroke-linecap="round"/>
+   <circle cx="360" cy="540" r="18" fill="#fff" stroke="#FF8A65" stroke-width="6"/>
+   <text x="30" y="685" fill="#2B1A3A">C · Ribbon / tube</text><text x="230" y="685" font-size="16" font-weight="400" fill="#7a5f6f">soft 3D ribbon, draws on like a pen stroke</text>
+   <rect x="756" y="380" width="700" height="330" rx="24" fill="#10163a"/>
+   <g stroke="#7CFFB2" stroke-width="3" fill="none" opacity=".9"><path d="M1100 560 Q 950 420 830 520"/><path d="M1100 560 Q 1200 420 1380 470"/><path d="M1100 560 Q 1050 640 900 640"/><path d="M1100 560 Q 1250 650 1360 620"/><path d="M1100 560 Q 1110 440 1150 420"/></g>
+   <circle cx="1100" cy="560" r="20" fill="#7CFFB2" filter="url(#gl)"/>
+   <g fill="#7CFFB2"><circle cx="830" cy="520" r="7"/><circle cx="1380" cy="470" r="7"/><circle cx="900" cy="640" r="7"/><circle cx="1360" cy="620" r="7"/><circle cx="1150" cy="420" r="7"/></g>
+   <text x="786" y="685">D · Hub burst</text><text x="950" y="685" font-size="16" font-weight="400" fill="#9AA6CC">HQ or warehouse radiates to every store at once</text>
+  </g>
+ </svg>
+</div>
+
+<!-- 5 INFO CARDS -->
+<div class="tile" id="t5" style="background:radial-gradient(900px 600px at 30% 40%,#1c2a6b,#0A0E1F 70%)">
+ <div class="eyebrow">05 · Info cards</div><h1 style="font-size:56px">Tap a place, get the details</h1>
+ <!-- tour card glass -->
+ <div class="card" style="left:72px;top:230px;width:430px;padding:26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(20px);box-shadow:0 30px 80px #0008">
+  <div style="height:150px;border-radius:16px;background:linear-gradient(135deg,#FF3DCB,#7B5CFF 55%,#00F0FF);position:relative"><span style="position:absolute;left:14px;top:12px;background:#0008;padding:6px 12px;border-radius:999px;font:600 13px 'Space Grotesk'">🎤 TOUR STOP 07</span></div>
+  <div style="font:700 30px 'Space Grotesk';margin-top:18px">Brixton Academy</div>
+  <div class="sub">London, UK · Fri 14 Mar · Doors 19:00</div>
+  <div style="display:flex;gap:10px;margin-top:20px"><div style="flex:1;text-align:center;padding:14px;border-radius:14px;background:#00F0FF;color:#001;font:700 16px Inter">Get tickets →</div><div style="padding:14px 18px;border-radius:14px;border:1px solid #ffffff44;font:600 16px Inter">Directions</div></div>
+  <div style="margin-top:14px;font:500 13px Inter;color:#FFD23F">● Few tickets left</div>
+ </div>
+ <!-- store card light -->
+ <div class="card" style="left:560px;top:260px;width:400px;padding:26px;background:#FFF8F2;color:#2B1A3A;box-shadow:0 30px 80px #0008">
+  <div style="display:flex;align-items:center;gap:14px"><div style="width:56px;height:56px;border-radius:16px;background:#FF8A65;display:flex;align-items:center;justify-content:center;font-size:30px">☕</div><div><div style="font:700 24px 'Space Grotesk'">Bean &amp; Co. Soho</div><div style="font:500 14px Inter;color:#2BA46B">Open now · closes 20:00</div></div></div>
+  <div style="margin-top:18px;font:400 14px/1.9 Inter;color:#6B4D6E"><div style="display:flex;justify-content:space-between"><span>Mon – Fri</span><b style="color:#2B1A3A">07:00 – 20:00</b></div><div style="display:flex;justify-content:space-between"><span>Sat – Sun</span><b style="color:#2B1A3A">08:00 – 18:00</b></div><div>📍 12 Greek St, London W1D</div></div>
+  <div style="display:flex;gap:8px;margin-top:16px"><span style="padding:8px 12px;border-radius:999px;background:#FFE3D6;font:600 13px Inter">Wi-Fi</span><span style="padding:8px 12px;border-radius:999px;background:#FFE3D6;font:600 13px Inter">Pickup</span><span style="padding:8px 12px;border-radius:999px;background:#FFE3D6;font:600 13px Inter">Vegan</span></div>
+  <div style="margin-top:18px;padding:14px;border-radius:14px;background:#2B1A3A;color:#fff;text-align:center;font:700 16px Inter">Order ahead</div>
+ </div>
+ <!-- mobile bottom sheet -->
+ <div class="card" style="left:1080px;top:210px;width:370px;height:760px;border-radius:52px;background:#05081a;border:10px solid #22283f;overflow:hidden">
+  <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,#2b3fa8,#0b1028 55%)"></div>
+  <div style="position:absolute;left:150px;top:200px;width:24px;height:24px;border-radius:50%;background:#00F0FF;box-shadow:0 0 0 14px #00F0FF33,0 0 40px #00F0FF"></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:380px;border-radius:30px 30px 0 0;background:rgba(15,20,48,.92);border-top:1px solid #ffffff22;padding:16px 24px">
+   <div style="width:46px;height:5px;border-radius:9px;background:#ffffff44;margin:0 auto 18px"></div>
+   <div style="font:700 26px 'Space Grotesk'">Paradiso</div><div class="sub">Amsterdam · Sat 22 Mar</div>
+   <div style="display:flex;gap:8px;margin-top:16px;overflow:hidden">
+    <div style="min-width:110px;padding:12px;border-radius:14px;background:#ffffff10;font:500 12px Inter;color:#9AA6CC">Prev<br><b style="color:#fff;font-size:14px">Berlin</b></div>
+    <div style="min-width:110px;padding:12px;border-radius:14px;background:#7B5CFF;font:500 12px Inter">Now<br><b style="font-size:14px">Amsterdam</b></div>
+    <div style="min-width:110px;padding:12px;border-radius:14px;background:#ffffff10;font:500 12px Inter;color:#9AA6CC">Next<br><b style="color:#fff;font-size:14px">Paris</b></div></div>
+   <div style="margin-top:20px;padding:16px;border-radius:16px;background:#00F0FF;color:#001;text-align:center;font:700 17px Inter">Get tickets</div>
+   <div class="sub" style="text-align:center;margin-top:12px">Swipe for next stop ↔</div>
+  </div>
+ </div>
+ <div style="position:absolute;left:72px;bottom:56px;width:880px" class="sub">Desktop: floating card anchored to the marker. Mobile: bottom sheet that swipes between stops. Every field is user-defined (tickets, hours, menus, links, images).</div>
+</div>
+
+<!-- 6 GLOBE STYLES -->
+<div class="tile" id="t6">
+ <div class="eyebrow">01 · Globe &amp; map aesthetics</div><h1>Pick a world</h1>
+ <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:24px">
+  <div><div style="height:330px;border-radius:24px;background:#060914;display:flex;align-items:center;justify-content:center"><div style="width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#22307a,#070b22 70%);box-shadow:0 0 60px #3b5bff66,inset -20px -20px 60px #000;background-image:radial-gradient(#7c9bff 1.2px,transparent 1.5px),radial-gradient(circle at 35% 30%,#22307a,#070b22 70%);background-size:10px 10px,100% 100%"></div></div><div class="lbl">Dot-matrix night</div><div class="sub">Halftone continents, atmospheric rim glow.</div></div>
+  <div><div style="height:330px;border-radius:24px;background:#FFF1E8;display:flex;align-items:center;justify-content:center"><div style="width:250px;height:250px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d6f0ff,#9AD8FF 50%,#5aa7d9);box-shadow:0 30px 40px #c8957a55;position:relative;overflow:hidden"><div style="position:absolute;width:120px;height:80px;border-radius:40px 60px 30px 50px;background:#FFB3D1;left:40px;top:60px"></div><div style="position:absolute;width:90px;height:110px;border-radius:50px 30px 60px 40px;background:#FF8A65;left:140px;top:110px"></div></div></div><div class="lbl">Clay globe</div><div class="sub">Chunky pastel landmasses, toy-like and friendly.</div></div>
+  <div><div style="height:330px;border-radius:24px;background:#0A0E1F;display:flex;align-items:center;justify-content:center"><svg width="260" height="260" viewBox="0 0 260 260"><g fill="none" stroke="#00F0FF" stroke-width="1.2" opacity=".8"><circle cx="130" cy="130" r="120"/><ellipse cx="130" cy="130" rx="120" ry="40"/><ellipse cx="130" cy="130" rx="120" ry="80"/><ellipse cx="130" cy="130" rx="40" ry="120"/><ellipse cx="130" cy="130" rx="80" ry="120"/><line x1="10" y1="130" x2="250" y2="130"/><line x1="130" y1="10" x2="130" y2="250"/></g></svg></div><div class="lbl">Wireframe hologram</div><div class="sub">Lat/long mesh only, very techy, light to render.</div></div>
+  <div><div style="height:330px;border-radius:24px;background:linear-gradient(160deg,#e8ecf5,#cfd6e6);display:flex;align-items:center;justify-content:center;perspective:600px"><div style="width:260px;height:180px;transform:rotateX(55deg) rotateZ(-30deg);background:#f7f8fb;box-shadow:20px 30px 40px #0003;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:10px">
+   <div style="background:#c9cfdd"></div><div style="background:#c9cfdd;box-shadow:0 -14px 0 #aab3c8"></div><div></div><div style="background:#c9cfdd"></div><div style="background:#5B6CFF;box-shadow:0 -30px 0 #3B46C9"></div><div style="background:#c9cfdd"></div><div></div><div style="background:#c9cfdd"></div><div style="background:#c9cfdd;box-shadow:0 -10px 0 #aab3c8"></div><div></div><div style="background:#c9cfdd"></div><div style="background:#c9cfdd"></div><div style="background:#c9cfdd"></div><div></div><div style="background:#c9cfdd"></div><div style="background:#c9cfdd;box-shadow:0 -20px 0 #aab3c8"></div><div></div><div style="background:#c9cfdd"></div></div></div><div class="lbl">Flat-to-3D city zoom</div><div class="sub">Globe tilts into an extruded street map when you zoom in.</div></div>
+ </div>
+ <div style="margin-top:40px;display:flex;gap:24px">
+  <div style="flex:1;padding:24px;border-radius:20px;background:#10163a"><div class="lbl" style="margin:0">Camera motion</div><div class="sub">Slow idle spin → fly-to on select → orbit around marker. Pinch / scroll to zoom, drag to rotate.</div></div>
+  <div style="flex:1;padding:24px;border-radius:20px;background:#10163a"><div class="lbl" style="margin:0">Atmosphere options</div><div class="sub">Rim glow, day/night terminator, cloud layer, stars, or plain studio backdrop.</div></div>
+  <div style="flex:1;padding:24px;border-radius:20px;background:#10163a"><div class="lbl" style="margin:0">Projection switch</div><div class="sub">3D globe on desktop, auto-flatten to 2.5D map on small screens for clarity.</div></div>
+ </div>
+</div>
+
+<!-- 7 TYPE + RESPONSIVE -->
+<div class="tile" id="t7">
+ <div class="eyebrow">06 · Type &amp; embed</div><h1 style="font-size:56px">Type &amp; responsive embed</h1>
+ <div style="display:flex;gap:40px">
+  <div style="flex:1.1;display:flex;flex-direction:column;gap:22px">
+   <div style="padding:28px;border-radius:20px;background:#10163a"><div style="font:800 44px Syne;line-height:1">World Tour 2027</div><div style="font:400 18px Inter;color:#9AA6CC;margin-top:10px">Syne ExtraBold + Inter · expressive headings, neutral UI</div></div>
+   <div style="padding:28px;border-radius:20px;background:#10163a"><div style="font:700 50px 'Space Grotesk';line-height:1;letter-spacing:-.02em">48 stores · 12 cities</div><div style="font:400 18px Inter;color:#9AA6CC;margin-top:10px">Space Grotesk + Inter · techy, great for numbers &amp; labels</div></div>
+   <div style="padding:28px;border-radius:20px;background:#10163a"><div style="font:700 24px 'Space Grotesk'">Adobe Fonts picks to trial</div><div style="font:400 17px/1.6 Inter;color:#9AA6CC;margin-top:8px">Montserrat Black (UI headings) · Centrifuge Bold (stand-out display) · Brother 1816 (friendly retail) · Vandertak CAPSLOCK (3D extruded, tour posters). Specimens are on the board.</div></div>
+  </div>
+  <div style="flex:1;position:relative;height:640px">
+   <div style="position:absolute;left:0;top:30px;width:560px;height:360px;border-radius:18px;background:#1a2045;border:8px solid #2a3158">
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 40% 50%,#2b3fa8,#0b1028 60%)"></div>
+    <div style="position:absolute;left:160px;top:110px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4fd1,#0b0f2a);box-shadow:0 0 40px #3b5bff88"></div>
+    <div style="position:absolute;right:20px;top:40px;width:160px;height:200px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid #ffffff33"></div>
+    <div style="position:absolute;left:20px;bottom:16px;font:500 13px 'Space Grotesk';color:#9AA6CC">Desktop · card beside marker</div>
+   </div>
+   <div style="position:absolute;left:360px;top:220px;width:200px;height:400px;border-radius:30px;background:#05081a;border:7px solid #22283f;overflow:hidden">
+    <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#2b3fa8,#0b1028 60%)"></div>
+    <div style="position:absolute;left:45px;top:60px;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4fd1,#0b0f2a)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:150px;background:rgba(15,20,48,.95);border-radius:20px 20px 0 0"></div>
+    <div style="position:absolute;left:14px;bottom:14px;font:500 11px 'Space Grotesk';color:#9AA6CC">Mobile · bottom sheet</div>
+   </div>
+   <div style="position:absolute;left:0;top:430px;width:330px;font:400 15px/1.5 Inter;color:#9AA6CC">One embed code. Layout adapts to the container, not just the screen, so it works in a sidebar, a full-width hero or a phone.</div>
+  </div>
+ </div>
+</div>
+</body></html>
