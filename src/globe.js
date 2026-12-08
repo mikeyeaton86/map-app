@@ -1,5 +1,6 @@
 // The 3D stage: globe surfaces, studio lighting, camera, animated great-circle routes
-// and the real-scale building models.
+// and the real-scale building models. It also does a flat map: the same surfaces on an
+// equirectangular sheet (4 x 2 units), panned and zoomed from straight above.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -72,6 +73,14 @@ export class Globe {
     }));
     this.world.add(this.atmo);
 
+    // Flat map: same material as the globe, on a 2:1 sheet with a soft drop shadow.
+    this.flat = false;
+    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), this.sphere.material);
+    this.sheetShadow = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.6), new THREE.MeshBasicMaterial({ map: rectShadow(), transparent: true, depthWrite: false }));
+    this.sheetShadow.position.set(0, -0.025, -0.01);
+    this.sheet.visible = this.sheetShadow.visible = false;
+    this.world.add(this.sheetShadow, this.sheet);
+
     this.routeGroup = new THREE.Group();
     this.modelGroup = new THREE.Group();
     this.world.add(this.routeGroup, this.modelGroup);
@@ -93,6 +102,56 @@ export class Globe {
     this.resize();
     this.clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.tick());
+  }
+
+  /** A point on the surface: sphere or flat sheet. h lifts it off the surface. */
+  P(lat, lon, h = 0) {
+    return this.flat ? new THREE.Vector3((lon / 180) * 2, lat / 90, h) : llToVec(lat, lon, R + h);
+  }
+  N(lat, lon) { return this.flat ? new THREE.Vector3(0, 0, 1) : llToVec(lat, lon).normalize(); }
+  toLL(v) { return this.flat ? { lat: THREE.MathUtils.clamp(v.y * 90, -90, 90), lon: THREE.MathUtils.clamp(v.x * 90, -180, 180) } : vecToLL(v); }
+  /** Viewing distance on the globe's scale (flat: height above the sheet + 1), so zoom-based styling is shared. */
+  dist() { return this.flat ? this.camera.position.z - this.controls.target.z + R : this.camera.position.length(); }
+  centerLL() { return this.flat ? this.toLL(this.controls.target) : vecToLL(this.camera.position); }
+
+  setProjection(flat) {
+    flat = !!flat;
+    if (flat === this.flat) return;
+    const c = this.centerLL(), d = this.dist();
+    this.flat = flat;
+    this.sphere.visible = !flat; this.atmo.visible = !flat && this.surface === 'satellite';
+    this.sheet.visible = this.sheetShadow.visible = flat;
+    // Drop streamed tiles; they are rebuilt for the new surface.
+    if (this.tiles) { for (const t of this.tiles) if (t.mesh) { t.mesh.geometry.dispose(); t.mesh.material.dispose(); t.tex.dispose(); } this.tileGroup.removeFromParent(); this.tiles = null; }
+    const ctl = this.controls;
+    this.flight = null;
+    if (flat) {
+      Object.assign(ctl, { enableRotate: false, enablePan: true, screenSpacePanning: true, minDistance: 0.25, maxDistance: 5.6 });
+      ctl.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+      ctl.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+      const t = this.P(c.lat, c.lon); ctl.target.copy(t);
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.set(t.x, t.y, Math.min(d - R, 3.4));
+    } else {
+      Object.assign(ctl, { enableRotate: true, enablePan: false, screenSpacePanning: true, minDistance: 1.32, maxDistance: 6 });
+      ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+      ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+      ctl.target.set(0, 0, 0);
+      this.camera.position.copy(llToVec(c.lat, c.lon).multiplyScalar(Math.max(d, 1.5)));
+    }
+    this.camera.lookAt(ctl.target);
+    ctl.update();
+  }
+
+  /** Flat map: fit a set of locations. */
+  frameFlat(locs, pad = 1.35) {
+    if (!locs.length) return;
+    const xs = locs.map((l) => (l.lon / 180) * 2), ys = locs.map((l) => l.lat / 90);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const w = Math.max(0.5, Math.max(...xs) - Math.min(...xs)) * pad, h = Math.max(0.35, Math.max(...ys) - Math.min(...ys)) * pad;
+    const tan = Math.tan((this.camera.fov * DEG) / 2);
+    const hgt = Math.min(5.4, Math.max(w / (2 * tan * (this.w / this.h)), h / (2 * tan)));
+    this.flyTo(cy * 90, cx * 90, hgt + R);
   }
 
   texFrom(img, srgb = true) {
@@ -189,7 +248,7 @@ export class Globe {
     if (style === 'satellite') {
       this.painted = null;
       m.map = this.dayTex; m.bumpMap = this.topoTex; m.bumpScale = 3; m.roughness = 0.9; m.toneMapped = true;
-      this.atmo.visible = true; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
+      this.atmo.visible = !this.flat; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
     } else {
       const painted = await this.paint(style, pal);
@@ -217,22 +276,22 @@ export class Globe {
       for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) {
         const lat = 90 - (j + 0.5) * 45, lon = -180 + (i + 0.5) * 45;
         const pts = [];
-        for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) pts.push(llToVec(90 - (j + a / 6) * 45, -180 + (i + b / 6) * 45));
-        this.tiles.push({ i, j, c: llToVec(lat, lon).normalize(), pts, mesh: null, tex: null, loading: false, used: 0 });
+        for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) pts.push(this.P(90 - (j + a / 6) * 45, -180 + (i + b / 6) * 45));
+        this.tiles.push({ i, j, lat, lon, c: llToVec(lat, lon).normalize(), pts, mesh: null, tex: null, loading: false, used: 0 });
       }
     }
-    const dist = this.camera.position.length();
-    const want = this.surface === 'satellite' && dist < 2.7;
-    const camDir = this.camera.position.clone().normalize();
+    const dist = this.dist();
+    const want = this.surface === 'satellite' && dist < (this.flat ? 2.2 : 2.7);
+    const cLL = this.centerLL(), camDir = llToVec(cLL.lat, cLL.lon).normalize();
     let loading = this.tiles.filter((t) => t.loading).length;
     // A tile is needed if any of its sample points is on screen and facing us, or the screen centre lands on it.
     const camPos = this.camera.position, p = new THREE.Vector3();
     const onScreen = (t) => t.pts.some((v) => {
-      if (v.dot(p.copy(camPos).sub(v)) <= 0) return false;
+      if (!this.flat && v.dot(p.copy(camPos).sub(v)) <= 0) return false;
       p.copy(v).project(this.camera);
       return Math.abs(p.x) <= 1.1 && Math.abs(p.y) <= 1.1;
     });
-    const centre = vecToLL(camDir);
+    const centre = cLL;
     const ci = Math.min(7, Math.floor((centre.lon + 180) / 45)), cj = Math.min(3, Math.floor((90 - centre.lat) / 45));
     // Nearest tiles first.
     const order = [...this.tiles].sort((a, b) => b.c.dot(camDir) - a.c.dot(camDir));
@@ -247,7 +306,9 @@ export class Globe {
             t.tex = this.texFrom(img); t.loading = false;
             // No bump here: the full-res imagery already carries its own terrain shading.
             const mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-            t.mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4), mat);
+            const geo = this.flat ? new THREE.PlaneGeometry(0.5, 0.5) : new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4);
+            t.mesh = new THREE.Mesh(geo, mat);
+            if (this.flat) t.mesh.position.copy(this.P(t.lat, t.lon, 0.0004));
             this.tileGroup.add(t.mesh);
           }).catch(() => { t.loading = false; });
         }
@@ -280,14 +341,21 @@ export class Globe {
     if (!opts.show || locs.length < 2) return;
     const N = 96;
     for (let i = 0; i < locs.length - 1; i++) {
-      const a = llToVec(locs[i].lat, locs[i].lon), b = llToVec(locs[i + 1].lat, locs[i + 1].lon);
-      const ang = a.angleTo(b);
-      const lift = 0.004 + ang * 0.22 * opts.arc;
       const pts = [];
-      for (let j = 0; j <= N; j++) {
-        const t = j / N;
-        const p = slerp(a, b, t).multiplyScalar(R + 0.003 + Math.sin(Math.PI * t) * lift);
-        pts.push(p.x, p.y, p.z);
+      if (this.flat) {
+        // Flat map: a gentle bow in the plane of the map, bending to the left of travel.
+        const a = this.P(locs[i].lat, locs[i].lon, 0.003), b = this.P(locs[i + 1].lat, locs[i + 1].lon, 0.003);
+        const d = b.clone().sub(a), ctl = a.clone().add(b).multiplyScalar(0.5).add(new THREE.Vector3(-d.y, d.x, 0).multiplyScalar(0.5 * opts.arc));
+        for (let j = 0; j <= N; j++) { const t = j / N, u = 1 - t; pts.push(u * u * a.x + 2 * u * t * ctl.x + t * t * b.x, u * u * a.y + 2 * u * t * ctl.y + t * t * b.y, 0.003); }
+      } else {
+        const a = llToVec(locs[i].lat, locs[i].lon), b = llToVec(locs[i + 1].lat, locs[i + 1].lon);
+        const ang = a.angleTo(b);
+        const lift = 0.004 + ang * 0.22 * opts.arc;
+        for (let j = 0; j <= N; j++) {
+          const t = j / N;
+          const p = slerp(a, b, t).multiplyScalar(R + 0.003 + Math.sin(Math.PI * t) * lift);
+          pts.push(p.x, p.y, p.z);
+        }
       }
       const geo = new LineGeometry(); geo.setPositions(pts);
       const mat = new LineMaterial({ color: this.routeColor, linewidth: 1.6, transparent: true, opacity: 0.95, dashed: opts.style === 'dashed', dashSize: 0.012, gapSize: 0.01, worldUnits: false });
@@ -305,9 +373,9 @@ export class Globe {
     this.modelGroup.clear(); this.models = [];
     this.modelSize = size;
     for (const it of items) {
-      const n = llToVec(it.lat, it.lon).normalize();
+      const n = this.N(it.lat, it.lon);
       const base = new THREE.Group();
-      base.position.copy(n).multiplyScalar(R * 1.0005);
+      base.position.copy(this.P(it.lat, it.lon, 0.0005));
       base.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; base.add(sh);
@@ -324,6 +392,11 @@ export class Globe {
 
   // ---------- Camera ----------
   flyTo(lat, lon, dist) {
+    if (this.flat) {
+      const tgt = this.P(lat, lon);
+      this.flight = { flat: true, fromT: this.controls.target.clone(), toT: tgt, fromH: this.camera.position.z, toH: THREE.MathUtils.clamp((dist ?? Math.min(this.dist(), 2.2)) - R, 0.25, 5.4), t0: performance.now(), dur: 1100 };
+      return;
+    }
     const from = this.camera.position.clone();
     const d = dist ?? Math.min(Math.max(from.length(), 2.2), 3.0);
     const to = llToVec(lat + (this.w / this.h < 0.8 ? -6 : 0), lon).normalize().multiplyScalar(d);
@@ -335,18 +408,18 @@ export class Globe {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const p = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(p, this.camera);
-    const hits = this.raycaster.intersectObjects([this.modelGroup, this.sphere], true);
+    const hits = this.raycaster.intersectObjects([this.modelGroup, this.flat ? this.sheet : this.sphere], true);
     if (!hits.length) return null;
     const h = hits[0];
     if (h.object.userData.locId) return { locId: h.object.userData.locId };
-    return { ll: vecToLL(this.world.worldToLocal(h.point.clone())) };
+    return { ll: this.toLL(this.world.worldToLocal(h.point.clone())) };
   }
 
   /** Screen position + facing factor for a surface point, used by DOM markers. */
   project(v, out) {
     const wp = v.clone().applyMatrix4(this.world.matrixWorld);
     const toCam = this.camera.position.clone().sub(wp).normalize();
-    out.facing = wp.clone().normalize().dot(toCam);
+    out.facing = this.flat ? 1 : wp.clone().normalize().dot(toCam);
     wp.project(this.camera);
     out.x = (wp.x * 0.5 + 0.5) * this.w; out.y = (-wp.y * 0.5 + 0.5) * this.h; out.z = wp.z;
     return out;
@@ -368,21 +441,31 @@ export class Globe {
   tick() {
     const now = performance.now();
     const dt = Math.min(this.clock.getDelta(), 0.05);
-    if (this.flight) {
+    if (this.flight?.flat) {
+      const f = this.flight, t = Math.min(1, (now - f.t0) / f.dur), e = ease(t);
+      const tg = f.fromT.clone().lerp(f.toT, e), hgt = THREE.MathUtils.lerp(f.fromH, f.toH, e) + Math.sin(Math.PI * e) * 0.25 * f.fromT.distanceTo(f.toT);
+      this.controls.target.copy(tg); this.camera.position.set(tg.x, tg.y, hgt);
+      if (t >= 1) this.flight = null;
+    } else if (this.flight) {
       const f = this.flight, t = Math.min(1, (now - f.t0) / f.dur), e = ease(t);
       const len = THREE.MathUtils.lerp(f.from.length(), f.to.length(), e) + Math.sin(Math.PI * e) * 0.35;
       this.camera.position.copy(slerp(f.from.clone().normalize(), f.to.clone().normalize(), e).multiplyScalar(len));
       this.camera.lookAt(0, 0, 0);
       if (t >= 1) this.flight = null;
-    } else if (this.autoRotate && !this.userActive && now - this.idleSince > 2500 && !this.reduced) {
+    } else if (!this.flat && this.autoRotate && !this.userActive && now - this.idleSince > 2500 && !this.reduced) {
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.05);
       this.camera.position.applyQuaternion(q);
     }
     this.controls.update();
+    if (this.flat) {
+      // Keep the sheet in view: clamp panning to the map.
+      const tg = this.controls.target, cx = THREE.MathUtils.clamp(tg.x, -2, 2), cy = THREE.MathUtils.clamp(tg.y, -1, 1);
+      if (cx !== tg.x || cy !== tg.y) { this.camera.position.x += cx - tg.x; this.camera.position.y += cy - tg.y; tg.set(cx, cy, 0); }
+    }
     this.applyInset();
     this.updateTiles(now);
 
-    const dist = this.camera.position.length();
+    const dist = this.dist();
     // Routes: draw on, then a travelling bead loops along each leg.
     for (const r of this.routes) {
       const p = r.animate ? THREE.MathUtils.clamp((now - r.start) / 1400, 0, 1) : 1;
@@ -403,7 +486,9 @@ export class Globe {
       const grow = THREE.MathUtils.clamp((now - m.born) / 700, 0, 1);
       const s = Math.max(1e-5, 0.0072 * (dist - R + 0.12) * this.modelSize * (grow < 1 ? ease(grow) : 1));
       m.holder.scale.setScalar(s); m.base.scale.setScalar(s);
-      up.copy(m.n).addScaledVector(camUp, 0.45).normalize();
+      // On the flat map the camera looks straight down, so models stand up toward the viewer more.
+      if (this.flat) up.copy(m.n).multiplyScalar(0.5).add(camUp).normalize();
+      else up.copy(m.n).addScaledVector(camUp, 0.45).normalize();
       q.setFromUnitVectors(Y, up);
       m.holder.quaternion.copy(q);
     }
@@ -417,4 +502,12 @@ function slerp(a, b, t) {
   if (ang < 1e-6) return a.clone();
   const s = Math.sin(ang);
   return a.clone().multiplyScalar(Math.sin((1 - t) * ang) / s).add(b.clone().multiplyScalar(Math.sin(t * ang) / s));
+}
+
+function rectShadow() {
+  const c = document.createElement('canvas'); c.width = 460; c.height = 260;
+  const g = c.getContext('2d');
+  g.shadowColor = 'rgba(20,24,30,.22)'; g.shadowBlur = 26; g.fillStyle = 'rgba(20,24,30,.12)';
+  g.fillRect(30, 30, 400, 200);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

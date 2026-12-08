@@ -15,7 +15,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { projection: 'globe', models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'ivory', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -50,7 +50,7 @@ onModelReady((key) => {
   readyT = setTimeout(() => { renderScene(); renderList($('.loc.is-open')?.dataset.id); if ($('#picker').open) drawPicker(); }, 30);
 });
 // The title steps back when you zoom into the imagery.
-globe.onFrame(() => { const d = globe.camera.position.length(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
+globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
 const pal = () => PALETTES[S.palette] || PALETTES.ivory;
 
 function applyTheme() {
@@ -73,11 +73,15 @@ async function renderGlobe() {
 function renderScene() {
   applyTheme();
   renderGlobe();
+  const wasFlat = globe.flat;
+  globe.setProjection(S.projection === 'flat');
+  app.dataset.projection = S.projection;
   globe.setRoutes(S.locations, S.routes, S.accent || pal().accent);
   globe.setModels(S.locations.filter((l) => styleFor(l) === 'model'), S.markerSize);
   layer.set(S.locations, styleFor, selected);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
+  if (wasFlat !== globe.flat && S.locations.length) setTimeout(frameAll, 30);
   $('#spin').textContent = S.autoRotate ? '❚❚' : '▶';
   $('#spin').setAttribute('aria-label', S.autoRotate ? 'Pause spin' : 'Resume spin');
   $('#titleBox').hidden = !S.showTitle;
@@ -176,8 +180,11 @@ function nearestCity({ lat, lon }) {
 }
 
 $('#zIn').onclick = () => zoom(0.8); $('#zOut').onclick = () => zoom(1.25);
-function zoom(k) { const p = globe.camera.position; const d = Math.min(6, Math.max(1.35, p.length() * k)); globe.flyTo(...Object.values(llOfCamera()), d); }
-function llOfCamera() { const v = globe.camera.position.clone().normalize(); return { lat: 90 - Math.acos(v.y) * 180 / Math.PI, lon: Math.atan2(v.z, -v.x) * 180 / Math.PI - 180 }; }
+function zoom(k) {
+  const c = globe.centerLL();
+  if (globe.flat) { globe.flyTo(c.lat, c.lon, 1 + Math.min(5.4, Math.max(0.25, (globe.dist() - 1) * k))); return; }
+  globe.flyTo(c.lat, c.lon, Math.min(6, Math.max(1.35, globe.dist() * k)));
+}
 $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').checked = S.autoRotate; save(); renderScene(); };
 
 // ---------- Editor: locations ----------
@@ -391,6 +398,7 @@ choiceGroup($('#palettes'), Object.entries(PALETTES), 'palette', (k, p) => `<but
 choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"><span class="globe-thumb g-${k}"></span><b>${g.name}</b><small>${g.note}</small></button>`);
 choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"><b>${m.name}</b><small>${m.note}</small></button>`);
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
+$('#projection').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('projection', b.dataset.v); });
 $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('routes.style', b.dataset.v); });
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
 $('#accent').addEventListener('input', (e) => { S.accent = e.target.value; save(); applyTheme(); clearTimeout(e.target._t); e.target._t = setTimeout(renderScene, 200); });
@@ -406,7 +414,7 @@ function syncControls() {
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
   on('#palettes', S.palette); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
-  on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
+  on('#projection', S.projection); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   $('#accent').value = S.accent || pal().accent;
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
@@ -460,6 +468,7 @@ window.addEventListener('hashchange', applyMode);
 
 function frameAll() {
   if (!S.locations.length) return;
+  if (globe.flat) { globe.frameFlat(S.locations); return; }
   // Aim at the spherical mean of all locations.
   let x = 0, y = 0, z = 0;
   for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }

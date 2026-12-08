@@ -59,7 +59,7 @@ export class MarkerLayer {
         node.setAttribute('aria-label', `${loc.name}, ${loc.city || ''}`);
         node.addEventListener('click', () => this.onSelect(loc.id));
         this.el.appendChild(node);
-        this.items.push({ loc, node, style, v: llToVec(loc.lat, loc.lon, R), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
+        this.items.push({ loc, node, style, v: this.globe.P(loc.lat, loc.lon), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
         return;
       }
       const node = document.createElement('button');
@@ -72,7 +72,7 @@ export class MarkerLayer {
       const video = node.querySelector('video');
       if (video) video.addEventListener('timeupdate', () => node.querySelector('.mk-prog i').style.width = `${(video.currentTime / (video.duration || 1)) * 100}%`);
       const canvas = node.querySelector('.mk-live canvas');
-      this.items.push({ loc, node, style, video, canvas, ctx: canvas?.getContext('2d'), key: mediaFor(loc).live, v: llToVec(loc.lat, loc.lon, R * 1.001), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
+      this.items.push({ loc, node, style, video, canvas, ctx: canvas?.getContext('2d'), key: mediaFor(loc).live, v: this.globe.P(loc.lat, loc.lon, 0.001), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
     });
     this.select(selectedId);
   }
@@ -101,7 +101,7 @@ export class MarkerLayer {
   update(now) {
     this.renderLive(now);
     const g = this.globe, o = this.tmp, placed = [];
-    const dist = g.camera.position.length();
+    const dist = g.dist();
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
     // Selected first, then front-most, so the clearest markers win space.
