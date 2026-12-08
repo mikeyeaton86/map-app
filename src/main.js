@@ -106,6 +106,12 @@ function renderSheet() {
     : styleFor(l) === 'live' && m.live ? '<canvas width="720" height="540"></canvas>'
     : `<img src="${esc(m.photo)}" alt="">`;
   const isTour = /tickets/i.test(l.cta || '');
+  const isHotel = !!(l.stars || l.price || l.checkin || l.rating);
+  const word = (r) => (r >= 9 ? 'Exceptional' : r >= 8.5 ? 'Excellent' : r >= 8 ? 'Very good' : r >= 7 ? 'Good' : 'Rated');
+  const hotelMeta = isHotel && (l.stars || l.rating) ? `<div class="hotel-meta">${l.stars ? `<span class="stars" aria-label="${+l.stars} star hotel">${'★'.repeat(+l.stars)}</span>` : ''}${l.rating ? `<span class="score"><b>${esc(String(l.rating))}</b>${word(+l.rating)}${l.reviews ? ` · ${esc(Number(l.reviews).toLocaleString())} reviews` : ''}</span>` : ''}</div>` : '';
+  const amen = (l.amenities || '').split(',').map((a) => a.trim()).filter(Boolean);
+  const amenities = amen.length ? `<ul class="amenities">${amen.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
+  const price = l.price ? `<div class="price"><small>From</small><b>${esc(l.price)}</b><small>per night</small></div>` : '';
   const st = status(l.hours, l.lat, l.lon);
   const week = st ? `<details class="hours"><summary><span class="dot${st.open ? ' is-open' : ''}${st.soon ? ' is-soon' : ''}"></span>${esc(st.text)}</summary>
       <table>${weekRows(l.hours).map((r, d) => `<tr${d === st.today ? ' class="today"' : ''}><th>${r.day}</th><td>${esc(r.text)}</td></tr>`).join('')}</table></details>` : '';
@@ -117,9 +123,12 @@ function renderSheet() {
     <div class="sheet-body">
       <div class="kicker"><span>${esc(l.city || '')}</span><span>${i + 1} of ${S.locations.length}</span></div>
       <h2>${esc(l.name)}</h2>
+      ${hotelMeta}
       ${week}
-      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
+      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${l.checkin || l.checkout ? `<div><dt>Check-in</dt><dd>${l.checkin ? `From ${esc(l.checkin)}` : ''}${l.checkin && l.checkout ? ' · ' : ''}${l.checkout ? `check-out by ${esc(l.checkout)}` : ''}</dd></div>` : ''}${l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
       ${l.desc ? `<p>${esc(l.desc)}</p>` : ''}
+      ${amenities}
+      ${price}
       ${actions ? `<div class="actions">${actions}</div>` : ''}
       <div class="step"><button class="link" data-step="-1">← Previous</button><button class="link" data-step="1">Next →</button></div>
     </div>`;
@@ -206,10 +215,19 @@ function renderList(openId) {
         <div class="row2"><label class="field"><span>Date or hours</span><input data-k="date" value="${esc(l.date)}"></label><label class="field"><span>Details line</span><input data-k="info" value="${esc(l.info)}"></label></div>
         <label class="field"><span>Description</span><input data-k="desc" value="${esc(l.desc)}"></label>
         <div class="row2"><label class="field"><span>Button label</span><input data-k="cta" value="${esc(l.cta)}"></label><label class="field"><span>Link</span><input type="url" data-k="url" value="${esc(l.url)}" placeholder="https://"></label></div>
+        <details class="hotel-ed"${l.stars || l.price || l.checkin ? ' open' : ''}><summary>Hotel details</summary>
+          <div class="row2"><label class="field"><span>Stars</span><select data-k="stars"><option value="">None</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${+l.stars === n ? ' selected' : ''}>${'★'.repeat(n)}</option>`).join('')}</select></label>
+            <label class="field"><span>Price from (per night)</span><input data-k="price" value="${esc(l.price || '')}" placeholder="CA$420"></label></div>
+          <div class="row2"><label class="field"><span>Guest rating (out of 10)</span><input data-k="rating" inputmode="decimal" value="${esc(l.rating || '')}" placeholder="9.2"></label>
+            <label class="field"><span>Reviews</span><input data-k="reviews" inputmode="numeric" value="${esc(l.reviews || '')}" placeholder="1280"></label></div>
+          <div class="row2"><label class="field"><span>Check-in from</span><input data-k="checkin" value="${esc(l.checkin || '')}" placeholder="15:00"></label>
+            <label class="field"><span>Check-out by</span><input data-k="checkout" value="${esc(l.checkout || '')}" placeholder="11:00"></label></div>
+          <label class="field"><span>Amenities (comma separated)</span><input data-k="amenities" value="${esc(l.amenities || '')}" placeholder="Spa, Pool, Restaurant, Free Wi-Fi"></label>
+        </details>
         <label class="field"><span>Phone</span><input type="tel" data-k="phone" value="${esc(l.phone || '')}" placeholder="+1 416 555 0134"></label>
         <div class="field hours-ed"><span>Opening hours <button class="link" data-act="hoursCopy" type="button">Copy Monday to weekdays</button></span>
-          ${DAYS.map((d, n) => `<label><b>${d}</b><input data-k="hours" data-d="${n}" value="${esc((l.hours || [])[n] || '')}" placeholder="Closed"></label>`).join('')}
-          <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave empty when closed. Shown in the store's local time.</small></div>
+          ${DAYS.map((d, n) => `<label><b>${d}</b><input data-k="hours" data-d="${n}" value="${esc((l.hours || [])[n] || '')}" placeholder="–"></label>`).join('')}
+          <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave a day empty when closed, or all days empty to hide hours. Shown in local time.</small></div>
         <div class="field"><span>Building</span>${buildingButton(l)}</div>
         <label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label>
         <div class="row2"><label class="field"><span>Glyph or emoji</span><input data-k="glyph" value="${esc(l.glyph)}" maxlength="4"></label>

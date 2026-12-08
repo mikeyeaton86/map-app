@@ -70,6 +70,21 @@ export const PRESETS = {
       { name: 'Fitzroy', city: 'Melbourne', lat: -37.7983, lon: 144.9780, building: 'g:townhouses:2', phone: '+61 3 9555 0201', hours: ['7:00-16:00', '7:00-16:00', '7:00-16:00', '7:00-16:00', '7:00-16:00', '8:00-16:00', '8:00-15:00'], info: '201 Gertrude St', desc: 'Breakfast all day.', cta: 'Directions', url: 'https://example.com/stores/melbourne' },
     ],
   },
+  hotels: {
+    title: 'Maison Lumière', subtitle: 'Eight hotels, one house style',
+    palette: 'graphite', globe: 'satellite', markerStyle: 'tether', finish: 'paper',
+    routes: { show: false, style: 'dashed', animate: true, arc: 0.4 }, background: 'studio',
+    locations: [
+      { name: 'Maison Lumière Paris', city: 'Paris', lat: 48.8656, lon: 2.3212, building: 'g:grandhotel:0', stars: 5, rating: 9.4, reviews: 2140, price: '€690', checkin: '15:00', checkout: '12:00', amenities: 'Spa, Michelin dining, Rooftop bar, Butler service', info: '12 Rue Royale, 8e', desc: 'Belle Époque rooms facing the Tuileries.', phone: '+33 1 84 88 20 00', cta: 'Book a room', url: 'https://example.com/hotels/paris' },
+      { name: 'Maison Lumière London', city: 'London', lat: 51.5074, lon: -0.1440, building: 'g:grandhotel:2', stars: 5, rating: 9.2, reviews: 1860, price: '£540', checkin: '15:00', checkout: '12:00', amenities: 'Spa, Afternoon tea, Gym, Valet parking', info: '41 Park Lane, Mayfair', desc: 'A Mayfair townhouse hotel on Hyde Park.', phone: '+44 20 7946 0500', cta: 'Book a room', url: 'https://example.com/hotels/london' },
+      { name: 'Maison Lumière New York', city: 'New York', lat: 40.7644, lon: -73.9730, building: 'g:hightower:1', stars: 5, rating: 9.0, reviews: 3020, price: 'US$795', checkin: '16:00', checkout: '12:00', amenities: 'Spa, Indoor pool, Rooftop bar, Park views', info: '781 Fifth Avenue', desc: 'Corner suites over Central Park.', phone: '+1 212 555 0190', cta: 'Book a room', url: 'https://example.com/hotels/newyork' },
+      { name: 'Maison Lumière Toronto', city: 'Toronto', lat: 43.6487, lon: -79.3962, building: 'g:boutique:1', stars: 4, rating: 9.1, reviews: 960, price: 'CA$420', checkin: '15:00', checkout: '11:00', amenities: 'Restaurant, Gym, Free Wi-Fi, Pet friendly', info: '318 Queen St W', desc: 'Forty rooms above a neighbourhood bistro.', phone: '+1 416 555 0177', cta: 'Book a room', url: 'https://example.com/hotels/toronto' },
+      { name: 'Maison Lumière Kyoto', city: 'Kyoto', lat: 35.0037, lon: 135.7788, building: 'g:boutique:3', stars: 5, rating: 9.6, reviews: 740, price: '¥98,000', checkin: '15:00', checkout: '11:00', amenities: 'Onsen, Kaiseki dining, Garden, Tea ceremony', info: 'Higashiyama-ku', desc: 'Twelve rooms around a moss garden.', phone: '+81 75 555 0102', cta: 'Book a room', url: 'https://example.com/hotels/kyoto' },
+      { name: 'Maison Lumière Bali', city: 'Denpasar', lat: -8.8290, lon: 115.0870, building: 'g:resort:0', stars: 5, rating: 9.5, reviews: 1320, price: 'US$480', checkin: '14:00', checkout: '12:00', amenities: 'Infinity pool, Beach club, Spa, Yoga', info: 'Uluwatu cliffs', desc: 'Pool villas on the Uluwatu cliffs.', phone: '+62 361 555 0144', cta: 'Book a room', url: 'https://example.com/hotels/bali' },
+      { name: 'Maison Lumière Dubai', city: 'Dubai', lat: 25.1412, lon: 55.1853, building: 'g:hightower:3', stars: 5, rating: 9.3, reviews: 2580, price: 'AED 2,100', checkin: '15:00', checkout: '12:00', amenities: 'Private beach, Pools, Spa, Kids club', info: 'Jumeirah Beach Road', desc: 'Sea-view suites on Jumeirah beach.', phone: '+971 4 555 0123', cta: 'Book a room', url: 'https://example.com/hotels/dubai' },
+      { name: 'Maison Lumière Tulum', city: 'Tulum', lat: 20.1950, lon: -87.4640, building: 'g:resort:2', stars: 4, rating: 9.0, reviews: 610, price: 'US$390', checkin: '15:00', checkout: '11:00', amenities: 'Beach, Cenote tours, Spa, Restaurant', info: 'Carretera Tulum-Boca Paila km 8', desc: 'Jungle cabanas a step from the beach.', phone: '+52 984 555 0166', cta: 'Book a room', url: 'https://example.com/hotels/tulum' },
+    ],
+  },
 };
 
 // name, country, lat, lon

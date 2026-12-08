@@ -1,9 +1,9 @@
 // Generic building archetypes. Each one is parametric: the variant seed changes proportions
-// and details, and the chosen colour drives facades, awnings and trims. 50 archetypes ×
+// and details, and the chosen colour drives facades, awnings and trims. 55 archetypes ×
 // 4 variants × 10 colours gives the editor a library of about two thousand buildings.
 // [name, category, size class, builder(k)]
 
-export const CATEGORIES = ['Towers', 'Venues', 'Retail & food', 'Homes', 'Culture & faith', 'Civic & transport', 'Outdoors'];
+export const CATEGORIES = ['Towers', 'Hotels', 'Venues', 'Retail & food', 'Homes', 'Culture & faith', 'Civic & transport', 'Outdoors'];
 
 const hex = (m) => `#${m.color.getHexString()}`;
 
@@ -40,10 +40,54 @@ export const GENERIC = {
     k.ground(8, 8);
     for (let i = 0; i < 18; i++) k.box(3, 1.2, 3, g, 0, 0.12 + i * 1.2, 0, i * 0.06);
   }],
-  hotel: ['Hotel slab', 'Towers', 'mid', (k) => {
+  // ---------- Hotels ----------
+  hotel: ['Hotel slab', 'Hotels', 'mid', (k) => {
     k.ground(12, 8);
     k.box(10, 2.4, 6, k.m.stone, 0, 0.12); k.box(10.4, 0.2, 6.4, k.accent, 0, 2.5);
     k.box(8, k.range(9, 13), 2.2, k.win(16, 26, '#e7e2d8', '#3a4650', 0.25), 0, 2.7);
+  }],
+  grandhotel: ['Grand hotel', 'Hotels', 'mid', (k) => {
+    const w = k.range(9, 11), h = k.range(5.5, 7);
+    k.ground(w + 3, 7);
+    k.box(w, 1.2, 4, k.m.stone, 0, 0.12);
+    k.box(w, h, 4, k.win(Math.round(w * 1.6), Math.round(h * 1.4), '#efe6d6', '#33414c', 0.3), 0, 1.32);
+    k.box(w + 0.3, 0.25, 4.3, k.m.white, 0, h + 1.32);
+    // Mansard roof with a corner dome either side.
+    k.extrude([[-w / 2, 0], [w / 2, 0], [w / 2 - 0.7, 1.4], [-w / 2 + 0.7, 1.4]], 3.4, k.m.roof, 0, h + 1.57, 0);
+    for (const x of [-w / 2 + 0.9, w / 2 - 0.9]) { k.cyl(0.9, 0.9, 1.2, k.m.white, x, h + 1.57, 0, 24); k.dome(0.9, k.accent === k.m.stone ? k.m.copper : k.accent, x, h + 2.77, 0); }
+    // Entrance canopy and flags.
+    k.box(3, 0.15, 1.4, k.accent, 0, 2.1, 2.7);
+    for (const x of [-1.6, 0, 1.6]) { k.cyl(0.03, 0.03, 2, k.m.metal, x, 1.4, 2.1, 6); k.box(0.6, 0.38, 0.02, k.accent, x + 0.3, 3.0, 2.1); }
+  }],
+  boutique: ['Boutique hotel', 'Hotels', 'mid', (k) => {
+    const floors = 4 + Math.floor(k.range(0, 3));
+    k.ground(6, 5);
+    k.box(3.4, floors * 1.1 + 0.4, 3, k.win(4, floors, k.pick(['#d9c7ad', '#ece5da', '#c9b8a6']), '#2f3a44', 0.35), 0, 0.12);
+    for (let i = 1; i < floors; i++) k.box(3.6, 0.08, 0.5, k.m.iron, 0, 0.5 + i * 1.1, 1.7);
+    const aw = k.box(3.2, 0.06, 0.9, k.accent, 0, 1.25, 1.85); aw.rotation.x = 0.3;
+    k.box(3.6, 0.3, 3.2, k.m.white, 0, floors * 1.1 + 0.52);
+    k.box(1, 0.5, 0.05, k.accent, 0, floors * 1.1 - 0.4, 1.52);
+    k.tree(-2.3, 1.6, 0.8); k.tree(2.3, 1.6, 0.8);
+  }],
+  resort: ['Resort and pool', 'Hotels', 'low', (k) => {
+    k.ground(16, 11, k.m.sand);
+    // Stepped wings around a pool.
+    for (const [x, ry] of [[-4.5, 0.25], [4.5, -0.25]]) for (let i = 0; i < 3; i++) k.box(5.5 - i * 1.2, 1.1, 2.4, k.m.white, x, 0.12 + i * 1.1, -2.2 + i * 0.3, ry);
+    k.box(6, 1.4, 3, k.m.clear, 0, 0.12, -3);
+    k.box(7, 0.08, 3.4, k.m.water, 0, 0.14, 1.6);
+    for (let i = 0; i < 6; i++) { const x = -3 + i * 1.2; k.box(0.5, 0.12, 1, k.m.white, x, 0.16, 3.9); }
+    const palm = (x, z) => { k.cyl(0.08, 0.12, 2.6, k.m.wood, x, 0.12, z, 8); for (let a = 0; a < 6; a++) { const f = k.box(1.4, 0.05, 0.35, k.m.green, x, 2.65, z, a); f.geometry.translate(0.7, 0, 0); f.rotation.z = -0.35; } };
+    palm(-6.5, 3); palm(6.5, 3); palm(-3.8, 4.5); palm(5, 0.8);
+    k.box(1.6, 0.06, 1.6, k.accent, 3.7, 1.1, 3.4); k.cyl(0.04, 0.04, 1, k.m.white, 3.7, 0.12, 3.4, 6);
+  }],
+  hightower: ['Hotel tower with spa deck', 'Hotels', 'tall', (k) => {
+    const h = k.range(14, 19);
+    k.ground(10, 9);
+    k.box(8, 2.2, 7, k.m.clear, 0, 0.12); k.box(8.2, 0.25, 7.2, k.m.white, 0, 2.32);
+    k.box(6.4, 0.08, 2.4, k.m.water, 0, 2.58, 1.8);
+    const t = k.cyl(2.2, 2.2, h, k.win(20, Math.round(h * 2), '#dfe5ea', '#2a3540', 0.3), 0, 2.6, -1.2, 32); t.scale.z = 0.75;
+    for (let i = 0; i < h; i += 1.6) { const b = k.cyl(2.35, 2.35, 0.08, k.m.white, 0, 2.6 + i, -1.2, 32); b.scale.z = 0.75; }
+    k.cyl(1.4, 2.2, 1.2, k.accent, 0, 2.6 + h, -1.2, 32).scale.z = 0.75;
   }],
   // ---------- Venues ----------
   stadium: ['Stadium', 'Venues', 'low', (k) => {

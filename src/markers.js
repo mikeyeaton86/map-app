@@ -20,7 +20,10 @@ export function mediaFor(loc) {
 function markup(loc, style) {
   const m = mediaFor(loc);
   const dot = '<span class="mk-dot"></span>';
-  const name = esc(loc.name), sub = esc(loc.date || loc.city || '');
+  const name = esc(loc.name);
+  // Hotels: stars and nightly price read better on the card than a date.
+  const hotel = loc.stars || loc.price ? [loc.stars ? '★'.repeat(+loc.stars) : '', loc.price ? `from ${loc.price}` : ''].filter(Boolean).join(' · ') : '';
+  const sub = esc(hotel || loc.date || loc.city || '');
   switch (style) {
     case 'tether':
       return `<svg class="mk-thread" width="80" height="90" aria-hidden="true"><path/></svg>
