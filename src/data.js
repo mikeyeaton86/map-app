@@ -44,7 +44,7 @@ const tix = 'https://example.com/tickets';
 export const PRESETS = {
   tour: {
     title: 'Lumen Vale', subtitle: 'The Quiet Hours Tour, spring 2027',
-    palette: 'ivory', globe: 'satellite', markerStyle: 'tether', finish: 'paper',
+    palette: 'terrafold', globe: 'satellite', markerStyle: 'tether', finish: 'paper',
     routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio',
     locations: [
       { name: 'Auditorio Nacional', city: 'Mexico City', lat: 19.4249, lon: -99.1946, building: 'lm:angel', date: 'Fri 9 Apr 2027', info: 'Doors 19:00 · Show 20:30', desc: 'Opening night of the tour, with a full string section.', cta: 'Get tickets', url: tix },

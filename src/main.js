@@ -20,7 +20,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
-    ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'ivory', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
+    ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'terrafold', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
     : structuredClone(PRESETS[name]);
   return { ...DEFAULTS, preset: name, ...p, locations: p.locations.map((l) => ({ id: uid(), style: null, glyph: '★', ...l })) };
 }
@@ -61,7 +61,7 @@ onModelReady((key) => {
 });
 // The title steps back when you zoom into the imagery.
 globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
-const pal = () => { const p = STYLE_MAP[S.palette] || STYLE_MAP.ivory; return !isPro() && p.pro ? STYLE_MAP.ivory : p; };
+const pal = () => { const p = STYLE_MAP[S.palette] || STYLE_MAP.terrafold; return !isPro() && p.pro ? STYLE_MAP.terrafold : p; };
 const surface = () => (!isPro() && GLOBES[S.globe]?.pro ? 'satellite' : S.globe);
 
 function applyTheme() {

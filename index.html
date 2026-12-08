@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Map Studio</title>
+<title>Terrafold</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <meta name="claude:search" content="An interactive 3D globe map maker. Add locations anywhere in the world, choose marker styles like tethered photo cards, die-cut building stickers, 3D building models or looping video prints, and watch animated routes connect them. Switch between a satellite Earth, a plaster relief and an atlas globe in editorial palettes, then copy a responsive embed.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
@@ -11,7 +12,7 @@
 <div class="app" id="app" data-mode="edit">
   <aside class="editor" id="editor" aria-label="Map editor">
     <div class="ed-head">
-      <div class="brand">Map Studio</div>
+      <div class="brand"><svg class="tf-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="tfK"><circle cx="32" cy="32" r="28"/></clipPath></defs><g clip-path="url(#tfK)"><rect x="4" width="14" height="64" fill="#D08A62"/><rect x="18" width="14" height="64" fill="#9C4E31"/><rect x="32" width="14" height="64" fill="#D08A62"/><rect x="46" width="14" height="64" fill="#9C4E31"/><g fill="none" stroke="#F4EFE6" stroke-width="1.1" opacity=".6"><path d="M4 22 L18 24 L32 22 L46 24 L60 22"/><path d="M4 42 L18 44 L32 42 L46 44 L60 42"/></g></g></svg><span>Terrafold</span></div>
       <div class="seg plan" id="plan" title="Preview what each plan includes"><button data-v="lite">Lite</button><button data-v="pro">Pro</button></div>
       <button class="icon-btn ed-close" id="edClose" aria-label="Close editor">✕</button>
     </div>
@@ -103,7 +104,7 @@
       <section class="sheet" id="sheet" hidden aria-live="polite"></section>
       <div class="place-hint" id="placeHint" hidden>Click anywhere on the globe to drop a location. <button class="link" id="placeCancel">Cancel</button></div>
       <span class="credit" id="credit">Imagery: NASA Blue Marble</span>
-      <a class="made-with" id="madeWith" href="#" hidden>Made with Map Studio</a>
+      <a class="made-with" id="madeWith" href="#" hidden><svg class="tf-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="tfK2"><circle cx="32" cy="32" r="28"/></clipPath></defs><g clip-path="url(#tfK2)"><rect x="4" width="14" height="64" fill="#D08A62"/><rect x="18" width="14" height="64" fill="#9C4E31"/><rect x="32" width="14" height="64" fill="#D08A62"/><rect x="46" width="14" height="64" fill="#9C4E31"/><g fill="none" stroke="#F4EFE6" stroke-width="1.1" opacity=".6"><path d="M4 22 L18 24 L32 22 L46 24 L60 22"/><path d="M4 42 L18 44 L32 42 L46 44 L60 42"/></g></g></svg>Made with Terrafold</a>
       <button class="btn edit-fab" id="editFab">Edit map</button>
     </div>
   </main>

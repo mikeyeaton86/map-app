@@ -1,4 +1,4 @@
-# Map Studio (prototype)
+# Terrafold (prototype)
 
 A customizable 3D globe for showing places: tour venues, store locations, offices, anything.
 Locations animate in, routes draw themselves between stops, and each place opens a card with

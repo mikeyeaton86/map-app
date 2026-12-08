@@ -28,7 +28,10 @@ button { cursor: pointer; }
 /* ---------- Editor ---------- */
 .editor { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; z-index: 5; backdrop-filter: blur(16px); }
 .ed-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; }
-.brand { font: 26px/1 var(--serif); letter-spacing: -.01em; }
+.brand { display: flex; align-items: center; gap: 9px; font: 400 25px/1 Fraunces, Georgia, serif; letter-spacing: -.015em; color: var(--ink); }
+.tf-mark { width: 26px; height: 26px; flex: none; }
+.made-with { display: inline-flex; align-items: center; gap: 6px; }
+.made-with .tf-mark { width: 14px; height: 14px; }
 .icon-btn.ed-close { display: none; }
 .tabs { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
 .tab { background: none; border: 0; padding: 10px 2px; margin-right: 14px; color: var(--muted); border-bottom: 1.5px solid transparent; font-weight: 500; }
@@ -335,3 +338,4 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .links a:hover { border-color: var(--ink); }
 .links a b { font-weight: 600; } .links a small { color: var(--muted); } .links a i { font-style: normal; color: var(--muted); font-size: 10px; }
 .actions + .links { margin-top: 10px; }
+.made-with[hidden] { display: none; }

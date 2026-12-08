@@ -60,6 +60,7 @@ function palette({ name, bg, ink, accent, land, sea, dark = false, coast, card }
 const S = (key, pal, display, body, d = {}, pro = true) => ({ key, ...palette(pal), display: F[display], body: F[body], defaults: d, pro });
 
 export const STYLES = [
+  S('terrafold', { name: 'Terrafold', bg: ['#F4EFE6', '#E4DACA'], ink: '#1F2420', accent: '#A9573A', land: '#F1E9DC', sea: '#CFC3B0', coast: '#B3A58F' }, 'fraunces', 'inter', { globe: 'satellite', markerStyle: 'tether', finish: 'paper' }, false),
   S('ivory', { name: 'Ivory & Ink', bg: ['#F7F4EE', '#E7E1D6'], ink: '#16181B', accent: '#A8854F', land: '#F1ECE2', sea: '#D2CBBE', coast: '#B9B1A3' }, 'instrument', 'inter', { globe: 'satellite', markerStyle: 'tether', finish: 'paper' }, false),
   S('graphite', { name: 'Graphite', bg: ['#26272A', '#121315'], ink: '#F2EFE9', accent: '#C9A46A', land: '#3B3C40', sea: '#232427', dark: true, card: '#1E1F22', coast: '#5A5A5E' }, 'instrument', 'inter', { globe: 'satellite', markerStyle: 'tether', finish: 'paper' }, false),
   S('slate', { name: 'Coastal Slate', bg: ['#EEF2F3', '#D2DCDF'], ink: '#1E2A30', accent: '#3E7C8C', land: '#F5F2EB', sea: '#A9C0C6', coast: '#7F9AA2' }, 'instrument', 'inter', { globe: 'relief', markerStyle: 'sticker', finish: 'paper' }, false),
