@@ -274,3 +274,28 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .stage[data-device] { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
   #device { display: none; }
 }
+
+/* Opening hours + call */
+.hours { margin: 0 0 12px; font-size: 13px; }
+.hours summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.hours summary::-webkit-details-marker { display: none; }
+.hours summary::after { content: '▾'; color: var(--muted); font-size: 11px; transition: transform .2s; }
+.hours[open] summary::after { transform: rotate(180deg); }
+.hours .dot { width: 7px; height: 7px; border-radius: 50%; background: #b5523b; flex: none; }
+.hours .dot.is-open { background: #3f8a5a; }
+.hours .dot.is-soon { background: #c58a2b; }
+.hours table { margin-top: 8px; width: 100%; border-collapse: collapse; }
+.hours th, .hours td { text-align: left; padding: 3px 0; font-weight: 400; color: var(--muted); }
+.hours th { width: 96px; }
+.hours tr.today th, .hours tr.today td { color: var(--ink); font-weight: 600; }
+.facts dd a { color: inherit; }
+.actions { display: flex; gap: 8px; }
+.actions .btn { flex: 1; width: auto; justify-content: center; }
+.actions .call { display: inline-flex; align-items: center; gap: 6px; }
+.actions .call svg { width: 15px; height: 15px; fill: currentColor; }
+.hours-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.hours-ed > span { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+.hours-ed label { display: flex; align-items: center; gap: 8px; }
+.hours-ed label b { width: 30px; font-weight: 500; font-size: 12px; color: var(--muted); }
+.hours-ed label input { flex: 1; min-width: 0; }
+.hours-ed .hint { grid-column: 1 / -1; }

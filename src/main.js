@@ -5,6 +5,7 @@ import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALE
 import { thumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
+import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -101,13 +102,21 @@ function renderSheet() {
     : styleFor(l) === 'live' && m.live ? '<canvas width="720" height="540"></canvas>'
     : `<img src="${esc(m.photo)}" alt="">`;
   const isTour = /tickets/i.test(l.cta || '');
+  const st = status(l.hours, l.lat, l.lon);
+  const week = st ? `<details class="hours"><summary><span class="dot${st.open ? ' is-open' : ''}${st.soon ? ' is-soon' : ''}"></span>${esc(st.text)}</summary>
+      <table>${weekRows(l.hours).map((r, d) => `<tr${d === st.today ? ' class="today"' : ''}><th>${r.day}</th><td>${esc(r.text)}</td></tr>`).join('')}</table></details>` : '';
+  const actions = [
+    l.url ? `<a class="btn cta" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.cta || 'Learn more')}</a>` : '',
+    l.phone ? `<a class="btn ${l.url ? 'ghost' : 'cta'} call" href="${esc(telHref(l.phone))}" aria-label="Call ${esc(l.name)} on ${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>` : '',
+  ].filter(Boolean).join('');
   sh.innerHTML = `<div class="sheet-media">${media}<button class="icon-btn close" aria-label="Close">✕</button></div>
     <div class="sheet-body">
       <div class="kicker"><span>${esc(l.city || '')}</span><span>${i + 1} of ${S.locations.length}</span></div>
       <h2>${esc(l.name)}</h2>
-      <dl class="facts">${l.date ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}</dl>
+      ${week}
+      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
       ${l.desc ? `<p>${esc(l.desc)}</p>` : ''}
-      ${l.url ? `<a class="btn cta" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.cta || 'Learn more')}</a>` : ''}
+      ${actions ? `<div class="actions">${actions}</div>` : ''}
       <div class="step"><button class="link" data-step="-1">← Previous</button><button class="link" data-step="1">Next →</button></div>
     </div>`;
   sh.hidden = false;
@@ -190,6 +199,10 @@ function renderList(openId) {
         <div class="row2"><label class="field"><span>Date or hours</span><input data-k="date" value="${esc(l.date)}"></label><label class="field"><span>Details line</span><input data-k="info" value="${esc(l.info)}"></label></div>
         <label class="field"><span>Description</span><input data-k="desc" value="${esc(l.desc)}"></label>
         <div class="row2"><label class="field"><span>Button label</span><input data-k="cta" value="${esc(l.cta)}"></label><label class="field"><span>Link</span><input type="url" data-k="url" value="${esc(l.url)}" placeholder="https://"></label></div>
+        <label class="field"><span>Phone</span><input type="tel" data-k="phone" value="${esc(l.phone || '')}" placeholder="+1 416 555 0134"></label>
+        <div class="field hours-ed"><span>Opening hours <button class="link" data-act="hoursCopy" type="button">Copy Monday to weekdays</button></span>
+          ${DAYS.map((d, n) => `<label><b>${d}</b><input data-k="hours" data-d="${n}" value="${esc((l.hours || [])[n] || '')}" placeholder="Closed"></label>`).join('')}
+          <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave empty when closed. Shown in the store's local time.</small></div>
         <div class="field"><span>Building</span>${buildingButton(l)}</div>
         <label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label>
         <div class="row2"><label class="field"><span>Glyph or emoji</span><input data-k="glyph" value="${esc(l.glyph)}" maxlength="4"></label>
@@ -212,6 +225,7 @@ $('#locList').addEventListener('click', (e) => {
   const li = b.closest('.loc'), id = li.dataset.id, i = S.locations.findIndex((l) => l.id === id);
   const act = b.dataset.act;
   if (act === 'pick') { openPicker(id); return; }
+  if (act === 'hoursCopy') { const l = S.locations[i]; l.hours = [...(l.hours || Array(7).fill(''))]; for (let d = 1; d < 5; d++) l.hours[d] = l.hours[0]; save(); renderList(id); renderSheet(); return; }
   if (act === 'landmark') { const l = S.locations[i]; l.building = suggestFor(l.city); save(); renderList(id); renderScene(); return; }
   if (act === 'toggle') { const open = !li.classList.contains('is-open'); $$('.loc').forEach((n) => n.classList.remove('is-open')); li.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); select(id, true); return; }
   if (act === 'del') { S.locations.splice(i, 1); if (selected === id) selected = null; }
@@ -223,6 +237,7 @@ $('#locList').addEventListener('input', (e) => {
   const k = e.target.dataset.k; if (!k) return;
   const l = S.locations.find((x) => x.id === e.target.closest('.loc').dataset.id);
   if (k === 'pos') { const m = e.target.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/); if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return; l.lat = +m[1]; l.lon = +m[2]; }
+  else if (k === 'hours') { l.hours = [...(l.hours || Array(7).fill(''))]; l.hours[+e.target.dataset.d] = e.target.value; }
   else l[k] = k === 'style' ? (e.target.value || null) : e.target.value;
   save();
   clearTimeout(e.target._t);
