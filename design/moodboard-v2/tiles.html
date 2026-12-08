@@ -1,0 +1,196 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ivory:#F5F2EC;--paper:#FBFAF7;--ink:#16181D;--mute:#6E6A63;--rule:#D9D3C8;--brass:#A8854F;--slate:#2F3E4A;--sea:#3E7C8C;--graph:#1E1F22}
+body{font-family:Inter,sans-serif;background:#ddd}
+.tile{width:1600px;height:1000px;position:relative;overflow:hidden;padding:72px 80px;background:var(--ivory);color:var(--ink)}
+.eb{font:500 13px Inter;letter-spacing:.22em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:18px}
+h1{font:400 76px/1 'Instrument Serif';letter-spacing:-.01em;margin:36px 0 40px}
+h1 i{color:var(--brass)}
+.cap{font:500 15px Inter;margin-top:18px}
+.sub{font:300 14px/1.5 Inter;color:var(--mute);margin-top:4px}
+.frame{background:var(--paper);border:1px solid var(--rule);border-radius:4px;position:relative;overflow:hidden}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.num{font:400 15px 'Instrument Serif';font-style:italic;color:var(--brass)}
+</style></head><body>
+
+<!-- COVER -->
+<div class="tile" id="c1">
+ <div class="eb"><span>Atlas · Visual direction</span><span>Volume 02 · December 2026</span></div>
+ <h1 style="font-size:112px;line-height:.98;margin-top:70px">Every place<br>you belong,<br><i>beautifully</i> mapped.</h1>
+ <div style="position:absolute;left:80px;bottom:72px;width:560px;font:300 18px/1.6 Inter;color:var(--mute)">A refined, brand-first approach to an embeddable 3D map. Quiet surfaces, considered motion and typography that lets each client's locations take the spotlight.</div>
+ <svg style="position:absolute;right:20px;top:230px" width="640" height="640" viewBox="0 0 720 720">
+  <defs><radialGradient id="sph" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#ECE7DE"/><stop offset="1" stop-color="#C9C1B3"/></radialGradient>
+  <filter id="sh"><feGaussianBlur stdDeviation="18"/></filter></defs>
+  <ellipse cx="360" cy="690" rx="230" ry="18" fill="#000" opacity=".12" filter="url(#sh)"/>
+  <circle cx="360" cy="350" r="300" fill="url(#sph)"/>
+  <g fill="none" stroke="#B9B0A1" stroke-width=".8" opacity=".7"><ellipse cx="360" cy="350" rx="300" ry="100"/><ellipse cx="360" cy="350" rx="300" ry="200"/><ellipse cx="360" cy="350" rx="100" ry="300"/><ellipse cx="360" cy="350" rx="200" ry="300"/><line x1="60" y1="350" x2="660" y2="350"/></g>
+  <path d="M230 300 Q 330 170 450 260" stroke="#16181D" stroke-width="1.6" fill="none"/>
+  <path d="M450 260 Q 540 330 500 450" stroke="#16181D" stroke-width="1.6" fill="none" stroke-dasharray="4 6"/>
+  <g><circle cx="230" cy="300" r="7" fill="#16181D"/><circle cx="450" cy="260" r="7" fill="#A8854F"/><circle cx="450" cy="260" r="16" fill="none" stroke="#A8854F" stroke-width="1"/><circle cx="500" cy="450" r="7" fill="#16181D"/></g>
+  <g font-family="Inter" font-size="12" fill="#16181D" letter-spacing="1.5"><text x="180" y="285">LONDON</text><text x="465" y="245">PARIS</text><text x="515" y="470">MILAN</text></g>
+ </svg>
+</div>
+
+<!-- MOODS -->
+<div class="tile" id="c2">
+ <div class="eb"><span>04 · Colour &amp; material</span><span>Three directions</span></div>
+ <h1>Restrained palettes, <i>one</i> accent.</h1>
+ <div class="g3">
+  <div><div class="frame" style="height:360px;background:#F5F2EC;padding:30px;display:flex;flex-direction:column;justify-content:space-between">
+    <div style="font:400 40px 'Instrument Serif'">Ivory &amp; Ink</div>
+    <div style="display:flex;height:120px"><div style="flex:3;background:#FBFAF7;border:1px solid #D9D3C8"></div><div style="flex:2;background:#16181D"></div><div style="flex:1;background:#A8854F"></div></div>
+    <div style="display:flex;justify-content:space-between;font:400 12px Inter;color:#6E6A63;letter-spacing:.08em"><span>FBFAF7</span><span>16181D</span><span>A8854F</span></div></div>
+   <div class="cap">Editorial light</div><div class="sub">Gallery-white globe, ink lines, brass for the selected stop. Retail, hospitality, real estate.</div></div>
+  <div><div class="frame" style="height:360px;background:#1E1F22;color:#EDE9E1;border-color:#1E1F22;padding:30px;display:flex;flex-direction:column;justify-content:space-between">
+    <div style="font:400 40px 'Instrument Serif'">Graphite</div>
+    <div style="display:flex;height:120px"><div style="flex:3;background:#2A2C30"></div><div style="flex:2;background:#EDE9E1"></div><div style="flex:1;background:#C9A46A"></div></div>
+    <div style="display:flex;justify-content:space-between;font:400 12px Inter;color:#9A958C;letter-spacing:.08em"><span>2A2C30</span><span>EDE9E1</span><span>C9A46A</span></div></div>
+   <div class="cap">Matte dark</div><div class="sub">Soft charcoal relief, warm-white type, champagne accent. Tours, fashion, premium launches.</div></div>
+  <div><div class="frame" style="height:360px;background:#E6EBEE;border-color:#CED6DB;padding:30px;display:flex;flex-direction:column;justify-content:space-between">
+    <div style="font:400 40px 'Instrument Serif';color:#2F3E4A">Coastal Slate</div>
+    <div style="display:flex;height:120px"><div style="flex:3;background:#F4F6F7;border:1px solid #CED6DB"></div><div style="flex:2;background:#2F3E4A"></div><div style="flex:1;background:#3E7C8C"></div></div>
+    <div style="display:flex;justify-content:space-between;font:400 12px Inter;color:#6B7A85;letter-spacing:.08em"><span>F4F6F7</span><span>2F3E4A</span><span>3E7C8C</span></div></div>
+   <div class="cap">Calm cool</div><div class="sub">Fog blue land, slate type, sea-teal accent. Travel, wellness, corporate offices.</div></div>
+ </div>
+ <div style="margin-top:44px;display:flex;align-items:center;gap:30px;border-top:1px solid var(--rule);padding-top:30px">
+  <div class="eb" style="border:0;padding:0;width:200px">Globe finishes</div>
+  <div style="width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ECE7DE 55%,#C9C1B3)"></div>
+  <div style="width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#56585E,#2A2C30 55%,#141517)"></div>
+  <div style="width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#DCE3E7 55%,#AEBBC3)"></div>
+  <div style="width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0,#f3e7cf 10%,#C9A46A 45%,#7A5D2E 85%)"></div>
+  <div style="width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffffcc,#ffffff22 60%),#d9d3c8;border:1px solid #fff"></div>
+  <div class="sub" style="width:300px;margin-left:10px">Plaster · Graphite · Porcelain · Brushed brass · Frosted glass. Soft studio lighting, no glow, no neon.</div>
+ </div>
+</div>
+
+<!-- MARKERS -->
+<div class="tile" id="c3">
+ <div class="eb"><span>02 · Markers</span><span>Brand-customisable</span></div>
+ <h1>Markers with <i>presence</i>, not noise.</h1>
+ <div class="g3" style="row-gap:30px">
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center">
+    <svg width="80" height="150" viewBox="0 0 80 150"><ellipse cx="40" cy="140" rx="22" ry="5" fill="#000" opacity=".12"/><line x1="40" y1="60" x2="40" y2="138" stroke="#16181D" stroke-width="2"/><circle cx="40" cy="36" r="26" fill="#16181D"/><circle cx="40" cy="36" r="8" fill="#A8854F"/></svg></div>
+   <div class="cap"><span class="num">i.</span> Needle pin</div><div class="sub">Lowers into place with a gentle ease and settles with a soft shadow.</div></div>
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center">
+    <svg width="200" height="190" viewBox="0 0 200 190"><ellipse cx="100" cy="165" rx="80" ry="14" fill="#000" opacity=".08"/><polygon points="40,70 100,40 160,70 160,140 100,170 40,140" fill="none"/><polygon points="40,70 100,100 100,170 40,140" fill="#E9E4DA"/><polygon points="100,100 160,70 160,140 100,170" fill="#D4CDBF"/><polygon points="40,70 100,40 160,70 100,100" fill="#FFFFFF" stroke="#D9D3C8"/><polygon points="85,58 115,43 140,56 110,71" fill="#A8854F" opacity=".9"/></svg></div>
+   <div class="cap"><span class="num">ii.</span> Architectural massing</div><div class="sub">White-model building rises from the map like an architect's maquette.</div></div>
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center">
+    <div style="width:110px;height:110px;border-radius:50%;background:#16181D;color:#F5F2EC;display:flex;align-items:center;justify-content:center;font:400 52px 'Instrument Serif';box-shadow:0 14px 30px rgba(0,0,0,.18);border:4px solid #FBFAF7;outline:1px solid #D9D3C8">A</div></div>
+   <div class="cap"><span class="num">iii.</span> Monogram / logo disc</div><div class="sub">Client logo or initial on a disc. Scales up subtly on hover.</div></div>
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center;gap:16px">
+    <div style="padding:10px 16px 10px 10px;background:#FBFAF7;border:1px solid #D9D3C8;border-radius:999px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 24px rgba(0,0,0,.08)"><span style="width:40px;height:40px;border-radius:50%;background:#F1ECE3;display:flex;align-items:center;justify-content:center;font-size:22px">☕</span><span style="font:500 14px Inter">Soho</span></div></div>
+   <div class="cap"><span class="num">iv.</span> Icon or emoji chip</div><div class="sub">Any emoji, glyph or icon, set inside a tidy label so it stays on-brand.</div></div>
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center">
+    <div style="width:120px;height:120px;border-radius:6px;background:linear-gradient(160deg,#8E8A82,#3C3A36);border:5px solid #fff;box-shadow:0 18px 36px rgba(0,0,0,.2);position:relative"><div style="position:absolute;bottom:-14px;left:50%;transform:translateX(-50%) rotate(45deg);width:20px;height:20px;background:#fff"></div></div></div>
+   <div class="cap"><span class="num">v.</span> Photo marker</div><div class="sub">A thumbnail of the venue or storefront, framed like a print.</div></div>
+  <div><div class="frame" style="height:250px;display:flex;align-items:center;justify-content:center;gap:36px">
+    <div style="width:64px;height:64px;border-radius:50%;background:#16181D;color:#fff;display:flex;align-items:center;justify-content:center;font:500 20px Inter">24</div>
+    <div style="width:44px;height:44px;border-radius:50%;border:1.5px solid #16181D;display:flex;align-items:center;justify-content:center;font:500 15px Inter">6</div>
+    <div style="width:14px;height:14px;border-radius:50%;background:#A8854F;box-shadow:0 0 0 6px #A8854F22"></div></div>
+   <div class="cap"><span class="num">vi.</span> Clusters &amp; dots</div><div class="sub">Clean count badges when zoomed out, single dots up close.</div></div>
+ </div>
+</div>
+
+<!-- ROUTES -->
+<div class="tile" id="c4">
+ <div class="eb"><span>03 · Routes</span><span>Motion with restraint</span></div>
+ <h1>The route, drawn like a <i>pen line</i>.</h1>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px">
+  <div><div class="frame" style="height:280px"><svg width="100%" height="100%" viewBox="0 0 700 280"><path d="M60 220 Q 350 -20 640 200" stroke="#D9D3C8" stroke-width="1" fill="none"/><path d="M60 220 Q 220 60 420 90" stroke="#16181D" stroke-width="1.8" fill="none"/><circle cx="420" cy="90" r="5" fill="#A8854F"/><circle cx="60" cy="220" r="5" fill="#16181D"/><circle cx="640" cy="200" r="5" fill="none" stroke="#16181D"/></svg></div>
+   <div class="cap"><span class="num">i.</span> Hairline great-circle</div><div class="sub">A single fine stroke traces between stops while the camera follows.</div></div>
+  <div><div class="frame" style="height:280px"><svg width="100%" height="100%" viewBox="0 0 700 280" font-family="Inter"><path d="M70 210 C 170 70 270 70 330 150 S 520 220 630 80" stroke="#16181D" stroke-width="1.4" fill="none" stroke-dasharray="3 7"/><g><circle cx="70" cy="210" r="14" fill="#16181D"/><circle cx="330" cy="150" r="14" fill="#16181D"/><circle cx="630" cy="80" r="14" fill="#A8854F"/></g><g fill="#fff" font-size="12" font-weight="500" text-anchor="middle"><text x="70" y="214">01</text><text x="330" y="154">02</text><text x="630" y="84">03</text></g><g font-size="11" letter-spacing="1.4" fill="#6E6A63"><text x="50" y="245">BERLIN · 18 MAR</text><text x="300" y="185">AMSTERDAM · 22 MAR</text><text x="560" y="55">PARIS · 25 MAR</text></g></svg></div>
+   <div class="cap"><span class="num">ii.</span> Numbered itinerary</div><div class="sub">Dotted path with dates. Ideal for tours and multi-city launches.</div></div>
+  <div><div class="frame" style="height:280px;background:#1E1F22;border-color:#1E1F22"><svg width="100%" height="100%" viewBox="0 0 700 280"><defs><linearGradient id="rb" x1="0" x2="1"><stop offset="0" stop-color="#C9A46A" stop-opacity=".1"/><stop offset="1" stop-color="#C9A46A"/></linearGradient></defs><path d="M70 220 Q 220 60 380 150 T 640 90" stroke="url(#rb)" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="640" cy="90" r="6" fill="#EDE9E1"/></svg></div>
+   <div class="cap"><span class="num">iii.</span> Fading ribbon</div><div class="sub">A soft tapered trail in the accent colour. Elegant on dark themes.</div></div>
+  <div><div class="frame" style="height:280px"><svg width="100%" height="100%" viewBox="0 0 700 280"><g stroke="#16181D" stroke-width="1" fill="none" opacity=".75"><path d="M350 150 Q 230 60 100 110"/><path d="M350 150 Q 470 50 610 90"/><path d="M350 150 Q 260 240 120 230"/><path d="M350 150 Q 470 250 600 220"/><path d="M350 150 Q 360 60 400 40"/></g><circle cx="350" cy="150" r="10" fill="#A8854F"/><g fill="#16181D"><circle cx="100" cy="110" r="4"/><circle cx="610" cy="90" r="4"/><circle cx="120" cy="230" r="4"/><circle cx="600" cy="220" r="4"/><circle cx="400" cy="40" r="4"/></g></svg></div>
+   <div class="cap"><span class="num">iv.</span> Network from a hub</div><div class="sub">Head office or flagship connects outward to every location in sequence.</div></div>
+ </div>
+</div>
+
+<!-- CARDS -->
+<div class="tile" id="c5">
+ <div class="eb"><span>05 · Information cards</span><span>Desktop &amp; mobile</span></div>
+ <h1>Details that feel <i>considered</i>.</h1>
+ <div style="position:absolute;left:80px;top:300px;width:420px;background:#fff;border:1px solid #E4DED3;box-shadow:0 30px 60px rgba(22,24,29,.10)">
+  <div style="height:200px;background:linear-gradient(160deg,#9A9184,#4A4640)"></div>
+  <div style="padding:26px 28px">
+   <div style="font:500 11px Inter;letter-spacing:.2em;color:#A8854F">TOUR · STOP 07</div>
+   <div style="font:400 38px 'Instrument Serif';margin-top:8px">Brixton Hall</div>
+   <div class="sub" style="margin-top:6px">London · Friday 14 March · Doors 19:00</div>
+   <div style="display:flex;gap:10px;margin-top:22px"><div style="flex:1;background:#16181D;color:#fff;text-align:center;padding:14px;font:500 14px Inter;letter-spacing:.04em">Buy tickets</div><div style="padding:14px 18px;border:1px solid #16181D;font:500 14px Inter">Directions</div></div>
+  </div></div>
+ <div style="position:absolute;left:560px;top:300px;width:400px;background:#fff;border:1px solid #E4DED3;box-shadow:0 30px 60px rgba(22,24,29,.10);padding:28px">
+  <div style="font:500 11px Inter;letter-spacing:.2em;color:#6E6A63">STORE</div>
+  <div style="font:400 36px 'Instrument Serif';margin-top:8px">Soho, London</div>
+  <div style="font:500 13px Inter;color:#3D7A55;margin-top:6px">● Open until 20:00</div>
+  <div style="margin-top:20px;border-top:1px solid #E9E4DA;font:300 14px/2.4 Inter;color:#3B3A37">
+   <div style="display:flex;justify-content:space-between;border-bottom:1px solid #E9E4DA"><span>Monday – Friday</span><span>07:00 – 20:00</span></div>
+   <div style="display:flex;justify-content:space-between;border-bottom:1px solid #E9E4DA"><span>Saturday – Sunday</span><span>08:00 – 18:00</span></div>
+   <div style="border-bottom:1px solid #E9E4DA">12 Greek Street, W1D 4DL</div></div>
+  <div style="margin-top:20px;font:500 14px Inter;border-bottom:1px solid #16181D;display:inline-block;padding-bottom:2px">Book an appointment →</div>
+ </div>
+ <div style="position:absolute;left:1080px;top:250px;width:360px;height:720px;border-radius:44px;background:#E9E4DA;border:9px solid #16181D;overflow:hidden">
+  <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#FBFAF7,#E2DCD0 70%)"></div>
+  <div style="position:absolute;left:150px;top:150px;width:40px;height:40px;border-radius:50%;background:#16181D;border:3px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.2)"></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:360px;background:#fff;border-radius:22px 22px 0 0;padding:14px 24px;box-shadow:0 -10px 30px rgba(0,0,0,.06)">
+   <div style="width:40px;height:4px;border-radius:4px;background:#D9D3C8;margin:0 auto 20px"></div>
+   <div style="font:500 11px Inter;letter-spacing:.2em;color:#A8854F">STOP 08 OF 24</div>
+   <div style="font:400 34px 'Instrument Serif';margin-top:6px">Paradiso</div>
+   <div class="sub">Amsterdam · Saturday 22 March</div>
+   <div style="display:flex;justify-content:space-between;margin-top:22px;padding:14px 0;border-top:1px solid #E9E4DA;border-bottom:1px solid #E9E4DA;font:400 13px Inter;color:#6E6A63"><span>← Berlin</span><span style="color:#16181D;font-weight:500">Amsterdam</span><span>Paris →</span></div>
+   <div style="margin-top:20px;background:#16181D;color:#fff;text-align:center;padding:16px;font:500 15px Inter">Buy tickets</div>
+  </div></div>
+ <div class="sub" style="position:absolute;left:80px;bottom:60px;width:860px">Desktop cards anchor beside the marker. On mobile, a bottom sheet with swipe between stops. Every field is the client's: tickets, hours, menus, booking, imagery.</div>
+</div>
+
+<!-- GLOBES -->
+<div class="tile" id="c6">
+ <div class="eb"><span>01 · Globe &amp; map</span><span>Four renderings</span></div>
+ <h1>A world that feels <i>crafted</i>.</h1>
+ <div class="g4">
+  <div><div class="frame" style="height:320px;display:flex;align-items:center;justify-content:center"><div style="width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ECE7DE 55%,#C9C1B3);box-shadow:0 30px 40px -20px rgba(0,0,0,.25);position:relative;overflow:hidden"><div style="position:absolute;width:100px;height:70px;border-radius:40px 60px 30px 50px;background:#DCD5C8;left:40px;top:50px"></div><div style="position:absolute;width:80px;height:100px;border-radius:50px 30px 60px 40px;background:#DCD5C8;left:120px;top:100px"></div></div></div>
+   <div class="cap">Plaster globe</div><div class="sub">Tonal landmasses in relief, soft studio light.</div></div>
+  <div><div class="frame" style="height:320px;background:#1E1F22;border-color:#1E1F22;display:flex;align-items:center;justify-content:center"><div style="width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4A4C52,#25272B 60%,#151618);position:relative;overflow:hidden;background-image:radial-gradient(#C9A46A 1px,transparent 1.3px),radial-gradient(circle at 35% 30%,#4A4C52,#25272B 60%,#151618);background-size:9px 9px,100% 100%;background-position:0 0"></div></div>
+   <div class="cap">Graphite relief</div><div class="sub">Matte dark sphere, fine champagne dot detail.</div></div>
+  <div><div class="frame" style="height:320px;display:flex;align-items:center;justify-content:center"><svg width="240" height="240" viewBox="0 0 240 240"><g fill="none" stroke="#16181D" stroke-width=".8"><circle cx="120" cy="120" r="110"/><ellipse cx="120" cy="120" rx="110" ry="36"/><ellipse cx="120" cy="120" rx="110" ry="74"/><ellipse cx="120" cy="120" rx="36" ry="110"/><ellipse cx="120" cy="120" rx="74" ry="110"/><line x1="10" y1="120" x2="230" y2="120"/></g><circle cx="150" cy="80" r="5" fill="#A8854F"/></svg></div>
+   <div class="cap">Cartographic line</div><div class="sub">Engraved graticule, like a fine atlas plate.</div></div>
+  <div><div class="frame" style="height:320px;background:linear-gradient(170deg,#F4F1EA,#E3DDD1);display:flex;align-items:center;justify-content:center;perspective:700px"><div style="width:240px;height:170px;transform:rotateX(56deg) rotateZ(-30deg);background:#FBFAF7;box-shadow:20px 30px 40px rgba(0,0,0,.12);display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:10px">
+   <div style="background:#ECE7DE"></div><div style="background:#ECE7DE;box-shadow:0 -14px 0 #DCD5C8"></div><div></div><div style="background:#ECE7DE"></div><div style="background:#16181D;box-shadow:0 -30px 0 #3A3C42"></div><div style="background:#ECE7DE"></div><div></div><div style="background:#ECE7DE"></div><div style="background:#ECE7DE;box-shadow:0 -10px 0 #DCD5C8"></div><div></div><div style="background:#ECE7DE"></div><div style="background:#ECE7DE"></div><div style="background:#ECE7DE"></div><div></div><div style="background:#ECE7DE"></div><div style="background:#ECE7DE;box-shadow:0 -20px 0 #DCD5C8"></div><div></div><div style="background:#ECE7DE"></div></div></div>
+   <div class="cap">Globe to street model</div><div class="sub">Zooms into a white architectural city model.</div></div>
+ </div>
+ <div style="margin-top:44px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;border-top:1px solid var(--rule);padding-top:28px">
+  <div><div class="cap" style="margin:0">Camera</div><div class="sub">Slow idle rotation, a smooth fly-to on select, gentle orbit around the chosen place.</div></div>
+  <div><div class="cap" style="margin:0">Lighting</div><div class="sub">Soft studio key light and ambient occlusion. No bloom, no glow, no starfields.</div></div>
+  <div><div class="cap" style="margin:0">Small screens</div><div class="sub">The globe eases into a flat map view so every location stays legible.</div></div>
+ </div>
+</div>
+
+<!-- TYPE -->
+<div class="tile" id="c7">
+ <div class="eb"><span>06 · Typography &amp; embed</span><span>System</span></div>
+ <h1>Editorial type, <i>quiet</i> interface.</h1>
+ <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:56px">
+  <div>
+   <div style="border-top:1px solid var(--rule);padding:26px 0"><div style="font:400 72px/1 'Instrument Serif'">The World Tour</div><div class="sub" style="margin-top:12px">Display · Instrument Serif · headlines, venue names, city labels</div></div>
+   <div style="border-top:1px solid var(--rule);padding:26px 0"><div style="font:500 28px Inter;letter-spacing:-.01em">48 locations across 12 cities</div><div style="font:300 17px/1.6 Inter;color:#3B3A37;margin-top:8px">Doors open at 19:00. Tickets available until sold out.</div><div class="sub" style="margin-top:10px">Interface · Inter · body, hours, buttons, data</div></div>
+   <div style="border-top:1px solid var(--rule);padding:26px 0;border-bottom:1px solid var(--rule)"><div style="font:500 12px Inter;letter-spacing:.22em">LONDON · PARIS · MILAN · NEW YORK</div><div class="sub" style="margin-top:10px">Labels · Inter Medium, tracked caps · map annotations</div></div>
+   <div class="sub" style="margin-top:18px">Adobe Fonts alternatives are on the board as samples. Each client can bring their own brand fonts.</div>
+  </div>
+  <div style="position:relative;height:600px">
+   <div style="position:absolute;left:0;top:10px;width:560px;height:350px;background:#FBFAF7;border:1px solid var(--rule);box-shadow:0 20px 50px rgba(0,0,0,.08)">
+    <div style="position:absolute;left:150px;top:80px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ECE7DE 55%,#C9C1B3)"></div>
+    <div style="position:absolute;right:24px;top:40px;width:170px;height:220px;background:#fff;border:1px solid #E4DED3;box-shadow:0 12px 30px rgba(0,0,0,.08);padding:16px"><div style="height:70px;background:linear-gradient(160deg,#9A9184,#4A4640)"></div><div style="font:400 20px 'Instrument Serif';margin-top:10px">Paradiso</div><div style="height:28px;background:#16181D;margin-top:40px"></div></div>
+    <div style="position:absolute;left:20px;bottom:14px;font:500 11px Inter;letter-spacing:.2em;color:#6E6A63">DESKTOP</div>
+   </div>
+   <div style="position:absolute;left:390px;top:210px;width:190px;height:380px;border-radius:30px;border:7px solid #16181D;background:#E9E4DA;overflow:hidden">
+    <div style="position:absolute;left:40px;top:50px;width:100px;height:100px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ECE7DE 55%,#C9C1B3)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:160px;background:#fff;border-radius:16px 16px 0 0;padding:16px"><div style="font:400 18px 'Instrument Serif'">Paradiso</div><div style="height:26px;background:#16181D;margin-top:70px"></div></div>
+   </div>
+   <div class="sub" style="position:absolute;left:0;top:400px;width:340px">One embed. The layout responds to its container, so it sits well in a sidebar, a full-width hero or on a phone.</div>
+  </div>
+ </div>
+</div>
+</body></html>
