@@ -1,7 +1,8 @@
 import { Globe } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { PALETTES, MARKER_STYLES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
-import { BUILDINGS } from './buildings.js';
+import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
+import { thumb } from './studio.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -86,9 +87,9 @@ function renderSheet() {
   const sh = $('#sheet');
   const i = S.locations.findIndex((l) => l.id === selected), l = S.locations[i];
   if (!l) { sh.hidden = true; globe.setInset(0, 0); return; }
-  const m = mediaFor(l, BASE);
-  const media = styleFor(l) === 'live' && m.video
-    ? `<video src="${esc(m.video)}" autoplay muted loop playsinline></video>`
+  const m = mediaFor(l);
+  const media = styleFor(l) === 'live' && m.video ? `<video src="${esc(m.video)}" autoplay muted loop playsinline></video>`
+    : styleFor(l) === 'live' && m.live ? '<canvas width="720" height="540"></canvas>'
     : `<img src="${esc(m.photo)}" alt="">`;
   const isTour = /tickets/i.test(l.cta || '');
   sh.innerHTML = `<div class="sheet-media">${media}<button class="icon-btn close" aria-label="Close">✕</button></div>
@@ -101,6 +102,8 @@ function renderSheet() {
       <div class="step"><button class="link" data-step="-1">← Previous</button><button class="link" data-step="1">Next →</button></div>
     </div>`;
   sh.hidden = false;
+  const cv = $('.sheet-media canvas', sh);
+  layer.extra = cv ? [{ key: m.live, ctx: cv.getContext('2d') }] : [];
   requestAnimationFrame(() => {
     const narrow = stage.clientWidth <= 640;
     globe.setInset(narrow ? 0 : sh.offsetWidth + 20, narrow ? Math.min(sh.offsetHeight, stage.clientHeight * 0.6) : 0);
@@ -161,17 +164,16 @@ $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').chec
 
 // ---------- Editor: locations ----------
 function addLocation(p) {
-  const l = { id: uid(), name: p.name, city: p.city || '', lat: p.lat, lon: p.lon, building: 'cafe', date: '', info: '', desc: '', cta: 'Learn more', url: '', style: null, glyph: '★' };
+  const l = { id: uid(), name: p.name, city: p.city || '', lat: p.lat, lon: p.lon, building: suggestFor(p.city), date: '', info: '', desc: '', cta: 'Learn more', url: '', style: null, glyph: '★' };
   S.locations.push(l); save(); renderScene(); renderList(l.id); select(l.id, true);
   updateEmbed();
 }
 function renderList(openId) {
   $('#count').textContent = S.locations.length ? `${S.locations.length} location${S.locations.length > 1 ? 's' : ''}. Add as many as you like, anywhere.` : 'No locations yet. Search for a city or place one on the globe.';
-  const bOpts = Object.entries(BUILDINGS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
   const sOpts = `<option value="">Map default</option>` + Object.entries(MARKER_STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
   $('#locList').innerHTML = S.locations.map((l) => `
     <li class="loc${l.id === openId ? ' is-open' : ''}${l.id === selected ? ' is-sel' : ''}" data-id="${l.id}">
-      <div class="loc-row"><img src="${esc(mediaFor(l, BASE).photo)}" alt="">
+      <div class="loc-row"><img src="${esc(mediaFor(l).photo)}" alt="">
         <button class="loc-name" data-act="toggle" aria-expanded="${l.id === openId}"><b>${esc(l.name)}</b><small>${esc([l.city, l.date].filter(Boolean).join(' · '))}</small></button>
         <span class="loc-actions"><button data-act="up" aria-label="Move up">↑</button><button data-act="down" aria-label="Move down">↓</button><button data-act="del" aria-label="Delete">✕</button></span></div>
       <div class="loc-form">
@@ -179,7 +181,8 @@ function renderList(openId) {
         <div class="row2"><label class="field"><span>Date or hours</span><input data-k="date" value="${esc(l.date)}"></label><label class="field"><span>Details line</span><input data-k="info" value="${esc(l.info)}"></label></div>
         <label class="field"><span>Description</span><input data-k="desc" value="${esc(l.desc)}"></label>
         <div class="row2"><label class="field"><span>Button label</span><input data-k="cta" value="${esc(l.cta)}"></label><label class="field"><span>Link</span><input type="url" data-k="url" value="${esc(l.url)}" placeholder="https://"></label></div>
-        <div class="row2"><label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label><label class="field"><span>Building</span><select data-k="building">${bOpts}</select></label></div>
+        <div class="field"><span>Building</span>${buildingButton(l)}</div>
+        <label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label>
         <div class="row2"><label class="field"><span>Glyph or emoji</span><input data-k="glyph" value="${esc(l.glyph)}" maxlength="4"></label>
           <label class="field"><span>Position</span><input data-k="pos" value="${l.lat.toFixed(4)}, ${l.lon.toFixed(4)}"></label></div>
         <div class="files">
@@ -192,13 +195,14 @@ function renderList(openId) {
   for (const li of $$('.loc')) {
     const l = S.locations.find((x) => x.id === li.dataset.id);
     $('[data-k=style]', li).value = l.style || '';
-    $('[data-k=building]', li).value = l.building || 'tower';
   }
 }
 $('#locList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const li = b.closest('.loc'), id = li.dataset.id, i = S.locations.findIndex((l) => l.id === id);
   const act = b.dataset.act;
+  if (act === 'pick') { openPicker(id); return; }
+  if (act === 'landmark') { const l = S.locations[i]; l.building = suggestFor(l.city); save(); renderList(id); renderScene(); return; }
   if (act === 'toggle') { const open = !li.classList.contains('is-open'); $$('.loc').forEach((n) => n.classList.remove('is-open')); li.classList.toggle('is-open', open); b.setAttribute('aria-expanded', open); select(id, true); return; }
   if (act === 'del') { S.locations.splice(i, 1); if (selected === id) selected = null; }
   if (act === 'up' && i > 0) [S.locations[i - 1], S.locations[i]] = [S.locations[i], S.locations[i - 1]];
@@ -212,7 +216,7 @@ $('#locList').addEventListener('input', (e) => {
   else l[k] = k === 'style' ? (e.target.value || null) : e.target.value;
   save();
   clearTimeout(e.target._t);
-  e.target._t = setTimeout(() => { renderScene(); const li = e.target.closest('.loc'); $('.loc-name b', li).textContent = l.name; $('.loc-name small', li).textContent = [l.city, l.date].filter(Boolean).join(' · '); $('.loc-row img', li).src = mediaFor(l, BASE).photo; updateEmbed(); }, e.target.tagName === 'SELECT' ? 0 : 350);
+  e.target._t = setTimeout(() => { renderScene(); const li = e.target.closest('.loc'); $('.loc-name b', li).textContent = l.name; $('.loc-name small', li).textContent = [l.city, l.date].filter(Boolean).join(' · '); $('.loc-row img', li).src = mediaFor(l).photo; updateEmbed(); }, e.target.tagName === 'SELECT' ? 0 : 350);
 });
 $('#locList').addEventListener('change', async (e) => {
   const kind = e.target.dataset.up; if (!kind || !e.target.files[0]) return;
@@ -222,6 +226,61 @@ $('#locList').addEventListener('change', async (e) => {
   if (kind === 'photo' && !l.cutout) l.cutout = null;
   save(); renderScene(); renderList(l.id);
 });
+function buildingButton(l) {
+  const b = info(l.building || 'g:storefront:0');
+  const lm = CITY_LANDMARKS[l.city];
+  const offer = lm && b.key !== `lm:${lm[0]}` ? `<button class="link" data-act="landmark">Use ${esc(info(`lm:${lm[0]}`).name)}</button>` : '';
+  return `<div class="bld-row"><button class="bld" data-act="pick"><img src="${thumb(b.key)}" alt=""><span><b>${esc(b.name)}</b><small>${esc(b.sub)}</small></span><em>Change</em></button>${offer}</div>`;
+}
+
+// ---------- Building library picker ----------
+const picker = $('#picker');
+let pickFor = null, pickCat = 'All';
+const CATS = ['All', 'Landmarks', ...CATEGORIES];
+$('#pkCats').innerHTML = CATS.map((c) => `<button data-c="${esc(c)}">${esc(c)}</button>`).join('');
+const thumbQueue = [];
+const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); thumbQueue.push(e.target); } }, { root: $('#pkGrid') });
+(function pump() { for (let n = 0; n < 3 && thumbQueue.length; n++) { const img = thumbQueue.shift(); img.src = thumb(img.dataset.key); } requestAnimationFrame(pump); })();
+function openPicker(id) {
+  pickFor = S.locations.find((l) => l.id === id);
+  $('#pkSearch').value = '';
+  pickCat = 'All'; drawPicker(); picker.showModal?.() ?? picker.setAttribute('open', '');
+  $('#pkSearch').focus();
+}
+function drawPicker() {
+  const q = $('#pkSearch').value.trim().toLowerCase();
+  const cur = parseKey(pickFor.building);
+  $$('#pkCats button').forEach((b) => b.classList.toggle('is-on', b.dataset.c === pickCat));
+  const items = catalogue().filter((it) => (pickCat === 'All' || it.category === pickCat) && (!q || `${it.name} ${it.sub}`.toLowerCase().includes(q)));
+  $('#pkCount').textContent = `${items.length} building${items.length === 1 ? '' : 's'}`;
+  $('#pkGrid').innerHTML = items.map((it) => {
+    const on = it.key.startsWith('lm:') ? cur.key === it.key : cur.type === 'g' && cur.id === it.id;
+    return `<button class="pk${on ? ' is-on' : ''}" data-key="${it.key}"><img data-key="${it.key}" alt=""><b>${esc(it.name)}</b><small>${esc(it.sub)}</small></button>`;
+  }).join('') || '<p class="hint">Nothing matches. Try a city or a type such as tower, church or stadium.</p>';
+  $$('#pkGrid img').forEach((img) => io.observe(img));
+  drawRefine();
+}
+function drawRefine() {
+  const cur = parseKey(pickFor.building), box = $('#pkRefine');
+  const i = info(cur.key);
+  if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>Landmark · ${esc(i.sub)}</small></span></div>`; return; }
+  const v = [...Array(VARIANTS).keys()].map((n) => { const k = `g:${cur.id}:${n}${cur.color ? ':' + cur.color : ''}`; return `<button class="pk-v${n === cur.variant ? ' is-on' : ''}" data-set="${k}" aria-label="Style ${n + 1}"><img src="${thumb(k)}" alt=""></button>`; }).join('');
+  const accent = S.accent || pal().accent;
+  const c = ['', ...new Set([accent.toLowerCase(), ...PALETTE])].map((col) => { const k = `g:${cur.id}:${cur.variant}${col ? ':' + col : ''}`; return `<button class="pk-c${(cur.color || '') === col ? ' is-on' : ''}" data-set="${k}" style="--c:${col || 'transparent'}" aria-label="${col ? 'Colour ' + col : 'Original colours'}"></button>`; }).join('');
+  box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></div><div class="pk-opts"><div class="pk-vs">${v}</div><div class="pk-cs">${c}</div></div>`;
+}
+function applyBuilding(key) {
+  pickFor.building = key; save(); renderScene(); drawRefine();
+  $$('#pkGrid .pk').forEach((b) => { const p = parseKey(b.dataset.key), cur = parseKey(key); b.classList.toggle('is-on', p.type === 'lm' ? p.key === cur.key : cur.type === 'g' && p.id === cur.id); });
+}
+$('#pkGrid').addEventListener('click', (e) => { const b = e.target.closest('.pk'); if (!b) return; const p = parseKey(b.dataset.key), cur = parseKey(pickFor.building); applyBuilding(p.type === 'g' && cur.type === 'g' && cur.color ? `${b.dataset.key}:${cur.color}` : b.dataset.key); });
+$('#pkRefine').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (b) applyBuilding(b.dataset.set); });
+$('#pkCats').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { pickCat = b.dataset.c; drawPicker(); } });
+$('#pkSearch').addEventListener('input', drawPicker);
+const closePicker = () => { picker.close?.() ?? picker.removeAttribute('open'); renderList(pickFor?.id); };
+$('#pkDone').onclick = closePicker; $('#pkClose').onclick = closePicker;
+picker.addEventListener('cancel', (e) => { e.preventDefault(); closePicker(); });
+
 // Keep stored photos small enough for local storage.
 function shrink(file, type, max) {
   return new Promise((res) => {

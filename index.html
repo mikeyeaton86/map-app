@@ -103,6 +103,19 @@
     </div>
   </main>
 </div>
+<dialog class="picker" id="picker" aria-labelledby="pkTitle">
+  <div class="pk-head">
+    <h2 id="pkTitle">Choose a building</h2>
+    <button class="icon-btn" id="pkClose" aria-label="Close">✕</button>
+  </div>
+  <div class="pk-tools">
+    <input id="pkSearch" placeholder="Search landmarks, cities or types" autocomplete="off">
+    <div class="pk-cats" id="pkCats"></div>
+  </div>
+  <p class="hint pk-count" id="pkCount"></p>
+  <div class="pk-grid" id="pkGrid"></div>
+  <div class="pk-foot"><div class="pk-refine" id="pkRefine"></div><button class="btn" id="pkDone">Done</button></div>
+</dialog>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -38,16 +38,16 @@ loads a map from the URL, which is what the generated embed code uses.
 
 - `src/globe.js` – three.js stage, surfaces, lighting, routes, models, camera flights
 - `src/markers.js` – DOM marker layer (projection, occlusion, declutter, sway)
-- `src/buildings.js` – procedural building miniatures (shared by the live models and the asset renderer)
+- `src/library/` – building library: `landmarks.js` (41 real landmarks, auto-matched to their city), `generic.js` (50 building types × 4 styles × 10 colours), `kit.js` (shared modelling kit), `index.js` (keys, catalogue, normalised models)
+- `src/studio.js` – offscreen renderer that shoots photos, die-cut stickers, thumbnails and live turntable frames from any library model
 - `src/main.js` – state, editor, info sheet, embed
 - `tools/grade-bluemarble.py` – cuts and grades the Blue Marble source into `public/tex/` (base + `bm/` tiles)
 - `tools/hillshade.py` – bakes `public/tex/relief-{8,4}k.jpg` from the NASA topography map
-- `tools/render-assets.mjs` – shoots `public/assets/buildings/*` (photo, sticker, clip) with Playwright + ffmpeg
 - `design/` – mood boards and render scripts
 
 ## Prototype limits / next steps
 
-- Sample photos and clips are rendered miniatures; real photos drop in per location.
+- Building photos, stickers and clips are rendered live from the library; real photos drop in per location.
   Automatic background removal for stickers would come from an image API.
 - Close-up zoom tops out at Blue Marble's 500 m per pixel. Street-level detail would need a commercial
   tile service (Mapbox, Cesium or Google 3D Tiles), which also brings real building footprints.

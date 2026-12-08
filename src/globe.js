@@ -8,7 +8,7 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { feature } from 'topojson-client';
 import landUrl from 'world-atlas/land-10m.json?url';
-import { makeBuilding } from './buildings.js';
+import { makeModel } from './library/index.js';
 
 const DEG = Math.PI / 180;
 export const R = 1;
@@ -313,7 +313,7 @@ export class Globe {
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; base.add(sh);
       const holder = new THREE.Group();
       holder.position.copy(base.position);
-      const b = makeBuilding(it.building);
+      const b = makeModel(it.building);
       b.rotation.y = 0.6;
       holder.add(b);
       b.traverse((o) => { o.userData.locId = it.id; if (o.material && !o.material.envMap) { o.material.envMap = this.envTex; o.material.needsUpdate = true; } });
@@ -403,7 +403,7 @@ export class Globe {
       const grow = THREE.MathUtils.clamp((now - m.born) / 700, 0, 1);
       const s = Math.max(1e-5, 0.0072 * (dist - R + 0.12) * this.modelSize * (grow < 1 ? ease(grow) : 1));
       m.holder.scale.setScalar(s); m.base.scale.setScalar(s);
-      up.copy(m.n).addScaledVector(camUp, 0.85).normalize();
+      up.copy(m.n).addScaledVector(camUp, 0.45).normalize();
       q.setFromUnitVectors(Y, up);
       m.holder.quaternion.copy(q);
     }

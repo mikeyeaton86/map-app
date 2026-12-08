@@ -2,20 +2,23 @@
 // HTML so text stays crisp and video can play. Positions follow the globe every frame,
 // markers on the far side fade out, and crowded markers collapse to a dot.
 import { llToVec, R } from './globe.js';
+import { photo, cutout, liveFrame } from './studio.js';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function mediaFor(loc, base) {
-  const b = loc.building || 'tower';
+/** Media for a location: the user's uploads, else shots of its library building. */
+export function mediaFor(loc) {
+  const b = loc.building || 'g:storefront:0';
   return {
-    photo: loc.photo || `${base}assets/buildings/${b}.jpg`,
-    cutout: loc.cutout || (loc.photo ? null : `${base}assets/buildings/${b}-cutout.png`),
-    video: loc.video || (loc.photo ? null : `${base}assets/buildings/${b}.mp4`),
+    photo: loc.photo || photo(b),
+    cutout: loc.cutout || (loc.photo ? null : cutout(b)),
+    video: loc.video || null,
+    live: !loc.video && !loc.photo ? b : null, // render a turntable clip live
   };
 }
 
-function markup(loc, style, i, base) {
-  const m = mediaFor(loc, base);
+function markup(loc, style) {
+  const m = mediaFor(loc);
   const dot = '<span class="mk-dot"></span>';
   const name = esc(loc.name), sub = esc(loc.date || loc.city || '');
   switch (style) {
@@ -25,7 +28,7 @@ function markup(loc, style, i, base) {
     case 'sticker':
       return `<div class="mk-body mk-sticker${m.cutout ? '' : ' is-photo'}"><img src="${esc(m.cutout || m.photo)}" alt="" draggable="false"></div><span class="mk-shadow"></span>`;
     case 'live':
-      return `<div class="mk-body mk-live">${m.video ? `<video src="${esc(m.video)}" muted loop playsinline preload="metadata"></video>` : `<img src="${esc(m.photo)}" alt="" class="kb">`}
+      return `<div class="mk-body mk-live">${m.video ? `<video src="${esc(m.video)}" muted loop playsinline preload="metadata"></video>` : m.live ? '<canvas width="272" height="188"></canvas>' : `<img src="${esc(m.photo)}" alt="" class="kb">`}
         <span class="mk-tag"><i></i>Live</span><span class="mk-prog"><i></i></span></div><span class="mk-pointer"></span>${dot}`;
     case 'glyph':
       return `<div class="mk-body mk-glyph"><span>${esc(loc.glyph || '★')}</span></div><span class="mk-ripple"></span>${dot}`;
@@ -62,13 +65,14 @@ export class MarkerLayer {
       const node = document.createElement('button');
       node.className = `mk is-${style}`;
       node.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
-      node.innerHTML = markup(loc, style, i, this.base);
+      node.innerHTML = markup(loc, style);
       node.setAttribute('aria-label', `${loc.name}, ${loc.city || ''}`);
       node.addEventListener('click', () => this.onSelect(loc.id));
       this.el.appendChild(node);
       const video = node.querySelector('video');
       if (video) video.addEventListener('timeupdate', () => node.querySelector('.mk-prog i').style.width = `${(video.currentTime / (video.duration || 1)) * 100}%`);
-      this.items.push({ loc, node, style, video, v: llToVec(loc.lat, loc.lon, R * 1.001), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
+      const canvas = node.querySelector('.mk-live canvas');
+      this.items.push({ loc, node, style, video, canvas, ctx: canvas?.getContext('2d'), key: mediaFor(loc).live, v: llToVec(loc.lat, loc.lon, R * 1.001), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
     });
     this.select(selectedId);
   }
@@ -78,7 +82,24 @@ export class MarkerLayer {
     for (const it of this.items) it.node.classList.toggle('is-selected', it.loc.id === id);
   }
 
+  /** Moving photo clips rendered live: a few frames per tick, round-robin across visible markers. */
+  renderLive(now) {
+    const fps = matchMedia('(max-width: 640px)').matches ? 10 : 15;
+    if (now - (this.liveT || 0) < 1000 / fps) return;
+    this.liveT = now;
+    const t = (now / 6000) % 1;
+    const live = this.items.filter((it) => it.ctx && !it.node.hidden && !it.node.classList.contains('is-compact'));
+    const budget = Math.min(live.length, 6);
+    for (let n = 0; n < budget; n++) {
+      const it = live[(this.liveI = ((this.liveI || 0) + 1) % live.length)];
+      liveFrame(it.key, it.ctx, t + it.i * 0.13);
+      const bar = it.node.querySelector('.mk-prog i'); if (bar) bar.style.width = `${((t + it.i * 0.13) % 1) * 100}%`;
+    }
+    for (const ex of this.extra || []) if (ex.ctx.canvas.isConnected) liveFrame(ex.key, ex.ctx, t);
+  }
+
   update(now) {
+    this.renderLive(now);
     const g = this.globe, o = this.tmp, placed = [];
     const dist = g.camera.position.length();
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
