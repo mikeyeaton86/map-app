@@ -1,0 +1,19 @@
+{
+  "name": "map-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Customizable 3D interactive globe map with animated routes and premium marker styles, embeddable on any site.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "node tools/render-assets.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map Studio</title>
+<meta name="claude:search" content="An interactive 3D globe map maker. Add locations anywhere in the world, choose marker styles like tethered photo cards, die-cut building stickers, 3D building models or looping video prints, and watch animated routes connect them. Switch between a satellite Earth, a plaster relief and an atlas globe in editorial palettes, then copy a responsive embed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div class="app" id="app" data-mode="edit">
+  <aside class="editor" id="editor" aria-label="Map editor">
+    <div class="ed-head">
+      <div class="brand">Map Studio</div>
+      <button class="icon-btn ed-close" id="edClose" aria-label="Close editor">✕</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab is-on" data-tab="places" aria-selected="true">Locations</button>
+      <button role="tab" class="tab" data-tab="style" aria-selected="false">Style</button>
+      <button role="tab" class="tab" data-tab="embed" aria-selected="false">Embed</button>
+    </div>
+
+    <section class="pane is-on" data-pane="places">
+      <label class="field"><span>Start from</span>
+        <select id="preset">
+          <option value="tour">Sample: concert tour</option>
+          <option value="stores">Sample: store locations</option>
+          <option value="blank">Blank map</option>
+        </select>
+      </label>
+      <div class="row2">
+        <label class="field"><span>Title</span><input id="title" autocomplete="off"></label>
+        <label class="field"><span>Subtitle</span><input id="subtitle" autocomplete="off"></label>
+      </div>
+      <div class="add">
+        <label class="field search"><span>Add a location</span>
+          <input id="search" placeholder="Search a city" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results">
+        </label>
+        <ul class="results" id="results" role="listbox" hidden></ul>
+        <button class="btn ghost" id="placeBtn">Place on globe</button>
+      </div>
+      <p class="hint" id="count"></p>
+      <ol class="loc-list" id="locList"></ol>
+    </section>
+
+    <section class="pane" data-pane="style">
+      <h3>Palette</h3>
+      <div class="swatches" id="palettes"></div>
+      <label class="field inline"><span>Accent colour</span><input type="color" id="accent"><button class="link" id="accentReset">Reset</button></label>
+      <h3>Globe</h3>
+      <div class="choices" id="globes"></div>
+      <h3>Marker</h3>
+      <div class="choices markers" id="markerStyles"></div>
+      <label class="field inline"><span>Marker size</span><input type="range" id="markerSize" min="0.7" max="1.5" step="0.05"></label>
+      <h3>Card finish</h3>
+      <div class="seg" id="finishes"></div>
+      <h3>Routes</h3>
+      <label class="toggle"><input type="checkbox" id="routesShow"><span>Connect locations in order</span></label>
+      <div class="seg" id="routeStyle"><button data-v="solid">Hairline</button><button data-v="dashed">Dashed</button></div>
+      <label class="toggle"><input type="checkbox" id="routesAnimate"><span>Animate the route drawing on</span></label>
+      <label class="field inline"><span>Arc height</span><input type="range" id="routeArc" min="0" max="1" step="0.05"></label>
+      <h3>Scene</h3>
+      <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button></div>
+      <label class="toggle"><input type="checkbox" id="showTitle"><span>Show title</span></label>
+      <label class="toggle"><input type="checkbox" id="showRail"><span>Show location list</span></label>
+      <label class="toggle"><input type="checkbox" id="autoRotate"><span>Slow spin when idle</span></label>
+    </section>
+
+    <section class="pane" data-pane="embed">
+      <h3>Preview</h3>
+      <div class="seg" id="device"><button data-v="fit">Fill</button><button data-v="desktop">Desktop</button><button data-v="mobile">Phone</button></div>
+      <h3>Embed code</h3>
+      <p class="hint">Paste this where the map should appear. It keeps a 16:10 frame on wide screens and switches to 4:5 on phones.</p>
+      <textarea id="embedCode" readonly rows="9" spellcheck="false"></textarea>
+      <div class="btn-row"><button class="btn" id="copyEmbed">Copy embed code</button><a class="btn ghost" id="openEmbed" href="#embed">Open embed view</a></div>
+      <p class="hint" id="copyNote" aria-live="polite"></p>
+      <h3>Map data</h3>
+      <p class="hint">Everything about this map as JSON, to save or move to another site.</p>
+      <div class="btn-row"><button class="btn ghost" id="copyJson">Copy JSON</button><button class="btn ghost" id="pasteJson">Load JSON</button></div>
+      <textarea id="jsonBox" rows="6" spellcheck="false" hidden placeholder="Paste map JSON here, then press Load JSON again"></textarea>
+    </section>
+  </aside>
+
+  <main class="stage-wrap" id="stageWrap">
+    <div class="stage" id="stage" data-device="fit">
+      <div class="gl" id="gl"></div>
+      <div class="mk-layer" id="markers"></div>
+      <header class="title" id="titleBox"><h1 id="tTitle"></h1><p id="tSub"></p></header>
+      <div class="loading" id="loading"><span></span>Loading Earth imagery</div>
+      <div class="ctrls">
+        <button class="icon-btn" id="zIn" aria-label="Zoom in">+</button>
+        <button class="icon-btn" id="zOut" aria-label="Zoom out">−</button>
+        <button class="icon-btn" id="spin" aria-label="Pause spin">❚❚</button>
+      </div>
+      <nav class="rail" id="rail" aria-label="Locations"></nav>
+      <section class="sheet" id="sheet" hidden aria-live="polite"></section>
+      <div class="place-hint" id="placeHint" hidden>Click anywhere on the globe to drop a location. <button class="link" id="placeCancel">Cancel</button></div>
+      <span class="credit" id="credit">Imagery: NASA Blue Marble</span>
+      <button class="btn edit-fab" id="editFab">Edit map</button>
+    </div>
+  </main>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
