@@ -1,0 +1,146 @@
+// Globe spin: grab-and-fling rotation with long inertia and smooth zoom.
+// The point under the finger follows it while dragging. A flick keeps the globe spinning and
+// it slows down gradually. All motion is eased against time, not frames, so it feels the same
+// at 60 Hz and 120 Hz and pointer jitter is smoothed out. Flat-map mode keeps OrbitControls.
+const MIN_R = 1.32, MAX_R = 6, LAT_MAX = 1.3;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+export class Spin {
+  constructor(globe) {
+    this.g = globe;
+    this.el = globe.renderer.domElement;
+    this.lon = this.lat = this.tlon = this.tlat = 0; this.r = this.tr = 3;
+    this.vlon = this.vlat = 0;
+    this.ptrs = new Map(); this.samples = [];
+    this.dragging = false; this.coasting = false; this.last = null;
+    this.el.addEventListener('pointerdown', (e) => this.down(e));
+    this.el.addEventListener('pointermove', (e) => this.move(e));
+    this.el.addEventListener('pointerup', (e) => this.up(e));
+    this.el.addEventListener('pointercancel', (e) => this.up(e));
+    this.el.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+  }
+
+  get on() { return !this.g.flat; }
+
+  /** Read the camera into the spin state (after a flight or any direct camera move). */
+  sync(keepVel = false) {
+    const p = this.g.camera.position;
+    this.r = this.tr = clamp(p.length(), MIN_R, MAX_R);
+    this.lat = this.tlat = Math.asin(clamp(p.y / p.length(), -1, 1));
+    this.lon = this.tlon = Math.atan2(p.x, p.z);
+    if (!keepVel) this.vlon = this.vlat = 0;
+    this.last = p.clone();
+  }
+
+  begin() {
+    const g = this.g;
+    if (g.flight) { g.flight = null; }
+    if (!this.dragging && !this.coasting) this.sync();
+    g.userActive = true;
+  }
+
+  centre() {
+    let x = 0, y = 0;
+    for (const p of this.ptrs.values()) { x += p.x; y += p.y; }
+    return { x: x / this.ptrs.size, y: y / this.ptrs.size };
+  }
+  spread() {
+    const [a, b] = [...this.ptrs.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  }
+
+  down(e) {
+    if (!this.on || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    this.begin();
+    // Catch: grabbing a spinning globe stops it under the finger.
+    this.tlon = this.lon; this.tlat = this.lat; this.vlon = this.vlat = 0; this.coasting = false;
+    this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { this.el.setPointerCapture(e.pointerId); } catch {}
+    this.dragging = true;
+    this.prev = this.centre();
+    if (this.ptrs.size === 2) { this.pinch = { d: this.spread(), alt: this.tr - 1 }; }
+    this.samples = [{ t: e.timeStamp, lon: this.tlon, lat: this.tlat }];
+  }
+
+  move(e) {
+    if (!this.dragging || !this.ptrs.has(e.pointerId)) return;
+    this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const c = this.centre(), dx = c.x - this.prev.x, dy = c.y - this.prev.y;
+    this.prev = c;
+    // Radians per pixel at the front of the globe, so the grabbed point tracks the finger.
+    const cam = this.g.camera, h = this.g.h || this.el.clientHeight || 800;
+    const rpp = ((this.r - 1) * Math.tan((cam.fov * Math.PI) / 360)) / (h / 2);
+    this.tlon -= (dx * rpp) / Math.max(Math.cos(this.tlat), 0.45);
+    let lat = this.tlat + dy * rpp;
+    // Rubber band past the poles.
+    if (Math.abs(lat) > LAT_MAX) lat = Math.sign(lat) * (LAT_MAX + (Math.abs(lat) - LAT_MAX) * 0.35);
+    this.tlat = lat;
+    if (this.ptrs.size === 2 && this.pinch) this.tr = clamp(1 + (this.pinch.alt * this.pinch.d) / this.spread(), MIN_R, MAX_R);
+    const now = e.timeStamp;
+    this.samples.push({ t: now, lon: this.tlon, lat: this.tlat });
+    while (this.samples.length > 2 && now - this.samples[0].t > 100) this.samples.shift();
+  }
+
+  up(e) {
+    if (!this.ptrs.has(e.pointerId)) return;
+    this.ptrs.delete(e.pointerId);
+    if (this.ptrs.size) { this.prev = this.centre(); this.pinch = null; return; }
+    this.dragging = false;
+    const now = e.timeStamp, s = this.samples, a = s[0], b = s[s.length - 1];
+    // Fling velocity from the last ~100 ms; holding still before letting go means no fling.
+    if (s.length > 1 && now - b.t < 70 && b.t - a.t > 8) {
+      const dt = (b.t - a.t) / 1000;
+      this.vlon = clamp((b.lon - a.lon) / dt, -7, 7);
+      this.vlat = clamp((b.lat - a.lat) / dt, -3, 3);
+    }
+    this.coasting = Math.abs(this.vlon) + Math.abs(this.vlat) > 0.02;
+    if (!this.coasting) this.rest(performance.now());
+  }
+
+  rest(now) { this.coasting = false; this.g.userActive = false; this.g.idleSince = now; }
+
+  wheel(e) {
+    if (!this.on) return;
+    e.preventDefault();
+    if (!this.dragging && !this.coasting) this.sync(true);
+    if (this.g.flight) this.g.flight = null;
+    const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * 0.0016), MIN_R, MAX_R);
+  }
+
+  /** Zoom by a factor on altitude, eased (used by the + / − buttons). */
+  zoomBy(f) {
+    if (!this.dragging && !this.coasting) this.sync(true);
+    this.tr = clamp(1 + (this.tr - 1) * f, MIN_R, MAX_R);
+  }
+
+  update(dt, now) {
+    const g = this.g, cam = g.camera;
+    // Something else moved the camera (a flight, framing, a projection switch): follow it.
+    if (!this.last || cam.position.distanceToSquared(this.last) > 1e-10) this.sync(this.dragging || this.coasting);
+    if (!this.dragging) {
+      if (this.coasting) {
+        this.tlon += this.vlon * dt; this.tlat += this.vlat * dt;
+        // Long, gentle spin-down on longitude; latitude settles faster so the globe stays upright.
+        this.vlon *= Math.exp(-dt / (g.reduced ? 0.3 : 1.1));
+        this.vlat *= Math.exp(-dt / 0.35);
+        if (Math.abs(this.vlon) < 0.012 && Math.abs(this.vlat) < 0.012) { this.vlon = this.vlat = 0; this.rest(now); }
+      }
+      if (Math.abs(this.tlat) > LAT_MAX) { this.tlat += (Math.sign(this.tlat) * LAT_MAX - this.tlat) * (1 - Math.exp(-dt * 9)); this.vlat = 0; }
+      if (g.autoRotate && !g.userActive && !g.reduced) {
+        const ramp = smooth((now - g.idleSince - 2500) / 2200);
+        if (ramp > 0) this.tlon += 0.05 * ramp * dt;
+      }
+    }
+    const k = 1 - Math.exp(-dt * (this.dragging ? 24 : 16));
+    this.lon += (this.tlon - this.lon) * k;
+    this.lat += (this.tlat - this.lat) * k;
+    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 9));
+    const cl = Math.cos(this.lat);
+    cam.position.set(this.r * cl * Math.sin(this.lon), this.r * Math.sin(this.lat), this.r * cl * Math.cos(this.lon));
+    cam.up.set(0, 1, 0);
+    cam.lookAt(0, 0, 0);
+    this.last.copy(cam.position);
+  }
+}

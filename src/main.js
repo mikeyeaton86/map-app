@@ -6,7 +6,7 @@ import { thumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
 import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
-import { STYLES, STYLE_MAP } from './styles.js';
+import { STYLES, STYLE_MAP, FONTS, customise } from './styles.js';
 import { parseLinks, siteOf } from './links.js';
 
 const BASE = './';
@@ -17,7 +17,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'terrafold', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -61,16 +61,20 @@ onModelReady((key) => {
 });
 // The title steps back when you zoom into the imagery.
 globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
-const pal = () => { const p = STYLE_MAP[S.palette] || STYLE_MAP.terrafold; return !isPro() && p.pro ? STYLE_MAP.terrafold : p; };
+// Colours and fonts are open on every plan: any design style, plus the customer's own overrides.
+const pal = () => customise(STYLE_MAP[S.palette] || STYLE_MAP.terrafold, { ...(S.accent ? { accent: S.accent } : {}), ...(S.custom || {}) });
 const surface = () => (!isPro() && GLOBES[S.globe]?.pro ? 'satellite' : S.globe);
 
 function applyTheme() {
   const p = pal(), r = app.style;
   r.setProperty('--bg1', p.bg[0]); r.setProperty('--bg2', p.bg[1]); r.setProperty('--ink', p.ink);
   r.setProperty('--muted', p.muted); r.setProperty('--line', p.line); r.setProperty('--panel', p.panel);
-  r.setProperty('--card', p.card); r.setProperty('--accent', S.accent || p.accent);
+  r.setProperty('--card', p.card); r.setProperty('--accent', p.accent);
   // Type pairing for everything on the map; the editor keeps its own fonts.
   stage.style.setProperty('--serif', p.display); stage.style.setProperty('--sans', p.body);
+  const cc = S.custom?.card;
+  app.toggleAttribute('data-card-custom', !!cc);
+  if (cc) { const [R, G, B] = [1, 3, 5].map((i) => parseInt(cc.slice(i, i + 2), 16)); r.setProperty('--card-ink', (0.299 * R + 0.587 * G + 0.114 * B) / 255 < 0.55 ? '#F4EFE6' : '#16181B'); }
   app.dataset.plan = isPro() ? 'pro' : 'lite';
   $('#madeWith').hidden = isPro();
   document.body.style.background = p.bg[1];
@@ -92,7 +96,7 @@ function renderScene() {
   const proj = isPro() ? S.projection : 'globe';
   globe.setProjection(proj === 'flat');
   app.dataset.projection = proj;
-  globe.setRoutes(S.locations, S.routes, S.accent || pal().accent);
+  globe.setRoutes(S.locations, S.routes, pal().accent);
   globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
   layer.set(S.locations.map(shown), styleFor, selected);
   layer.size = S.markerSize;
@@ -213,7 +217,7 @@ $('#zIn').onclick = () => zoom(0.8); $('#zOut').onclick = () => zoom(1.25);
 function zoom(k) {
   const c = globe.centerLL();
   if (globe.flat) { globe.flyTo(c.lat, c.lon, 1 + Math.min(5.4, Math.max(0.25, (globe.dist() - 1) * k))); return; }
-  globe.flyTo(c.lat, c.lon, Math.min(6, Math.max(1.35, globe.dist() * k)));
+  globe.spin.zoomBy(k < 1 ? 0.62 : 1.6);
 }
 $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').checked = S.autoRotate; save(); renderScene(); };
 
@@ -358,7 +362,7 @@ function drawRefine() {
   const i = info(cur.key);
   if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${cur.type === 'm' ? 'Your 3D model' : 'Landmark · ' + esc(i.sub)}</small></span></div>`; return; }
   const v = [...Array(VARIANTS).keys()].map((n) => { const k = `g:${cur.id}:${n}${cur.color ? ':' + cur.color : ''}`; return `<button class="pk-v${n === cur.variant ? ' is-on' : ''}" data-set="${k}" aria-label="Style ${n + 1}"><img src="${thumb(k)}" alt=""></button>`; }).join('');
-  const accent = S.accent || pal().accent;
+  const accent = pal().accent;
   const c = ['', ...new Set([accent.toLowerCase(), ...PALETTE])].map((col) => { const k = `g:${cur.id}:${cur.variant}${col ? ':' + col : ''}`; return `<button class="pk-c${(cur.color || '') === col ? ' is-on' : ''}" data-set="${k}" style="--c:${col || 'transparent'}" aria-label="${col ? 'Colour ' + col : 'Original colours'}"></button>`; }).join('');
   box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></div><div class="pk-opts"><div class="pk-vs">${v}</div><div class="pk-cs">${c}</div></div>`;
 }
@@ -436,12 +440,12 @@ function set(path, v) {
   if (b) S[a][b] = v; else S[a] = v;
   save(); syncControls(); renderScene(); updateEmbed();
 }
-$('#palettes').innerHTML = STYLES.map((p) => `<button class="swatch style-sw" data-v="${p.key}"${p.pro ? ' data-pro' : ''}><i style="background:${p.bg[0]};color:${p.ink}"><em style="font-family:${p.display}">Aa</em><s style="background:${p.accent}"></s><u style="background:${p.sea}"></u></i><span>${p.name}${p.pro ? ' <em class="pro-tag">Pro</em>' : ''}</span></button>`).join('');
+$('#palettes').innerHTML = STYLES.map((p) => `<button class="swatch style-sw" data-v="${p.key}"><i style="background:${p.bg[0]};color:${p.ink}"><em style="font-family:${p.display}">Aa</em><s style="background:${p.accent}"></s><u style="background:${p.sea}"></u></i><span>${p.name}</span></button>`).join('');
 $('#palettes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b) return;
   const st = STYLE_MAP[b.dataset.v], d = st.defaults;
   // A design style sets the whole look; every part can still be changed afterwards.
-  S.palette = st.key; S.accent = null;
+  S.palette = st.key; S.accent = null; S.custom = {};
   if (d.globe) S.globe = d.globe; if (d.markerStyle) S.markerStyle = d.markerStyle; if (d.finish) S.finish = d.finish; if (d.route) S.routes.style = d.route;
   surfaceKey = ''; save(); syncControls(); renderScene(); updateEmbed();
 });
@@ -465,8 +469,26 @@ $('#bldMode').addEventListener('click', (e) => { const b = e.target.closest('[da
 $('#projection').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('projection', b.dataset.v); });
 $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('routes.style', b.dataset.v); });
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
-$('#accent').addEventListener('input', (e) => { S.accent = e.target.value; save(); applyTheme(); clearTimeout(e.target._t); e.target._t = setTimeout(renderScene, 200); });
-$('#accentReset').onclick = () => set('accent', null);
+// Customise: every colour and font, on every plan.
+for (const id of ['#fontDisplay', '#fontBody']) $(id).innerHTML = FONTS.map((f) => `<option value="${f.key}" style="font-family:${f.css}">${f.name}</option>`).join('');
+$('#custom').addEventListener('input', (e) => {
+  const c = e.target.dataset.c, f = e.target.dataset.f;
+  if (!c && !f) return;
+  S.custom = { ...(S.custom || {}), [c || f]: e.target.value };
+  if (c === 'accent') S.accent = null;
+  save(); applyTheme(); syncCustom();
+  clearTimeout(customT); customT = setTimeout(() => { renderScene(); updateEmbed(); }, 220);
+});
+let customT;
+$('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); syncCustom(); updateEmbed(); };
+function syncCustom() {
+  const p = pal(), c = S.custom || {};
+  const now = { bg: p.bg[0], bg2: p.bg[1], ink: p.ink, accent: p.accent, card: p.card, land: p.land, sea: p.sea };
+  for (const el of $$('#custom [data-c]')) { const k = el.dataset.c, v = /^#[0-9a-f]{6}$/i.test(now[k]) ? now[k] : '#ffffff'; if (document.activeElement !== el) el.value = v; el.parentElement.classList.toggle('is-set', !!c[k] || (k === 'accent' && !!S.accent)); }
+  const fontKey = (css) => FONTS.find((f) => f.css === css)?.key || 'inter';
+  $('#fontDisplay').value = c.display || fontKey(p.display);
+  $('#fontBody').value = c.body || fontKey(p.body);
+}
 $('#markerSize').addEventListener('input', (e) => { S.markerSize = +e.target.value; save(); globe.modelSize = layer.size = S.markerSize; });
 $('#routeArc').addEventListener('input', (e) => { S.routes.arc = +e.target.value; save(); clearTimeout(e.target._t); e.target._t = setTimeout(() => { S.routes.animate = false; renderScene(); S.routes.animate = $('#routesAnimate').checked; }, 60); });
 for (const [id, path] of [['routesShow', 'routes.show'], ['routesAnimate', 'routes.animate'], ['showTitle', 'showTitle'], ['showRail', 'showRail'], ['autoRotate', 'autoRotate']]) {
@@ -479,7 +501,7 @@ function syncControls() {
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
   on('#palettes', S.palette); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
   on('#plan', isPro() ? 'pro' : 'lite'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
-  $('#accent').value = S.accent || pal().accent;
+  syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
   $('#showTitle').checked = S.showTitle; $('#showRail').checked = S.showRail; $('#autoRotate').checked = S.autoRotate;

@@ -84,3 +84,22 @@ export const STYLES = [
 ];
 
 export const STYLE_MAP = Object.fromEntries(STYLES.map((s) => [s.key, s]));
+
+// Every font a customer can pick for headings or body text.
+const FONT_NAMES = { instrument: 'Instrument Serif', fraunces: 'Fraunces', bodoni: 'Bodoni Moda', playfair: 'Playfair Display', cormorant: 'Cormorant Garamond', caslon: 'Libre Caslon', dmserif: 'DM Serif Display', inter: 'Inter', dmsans: 'DM Sans', manrope: 'Manrope', archivo: 'Archivo', grotesk: 'Space Grotesk', syne: 'Syne', plex: 'IBM Plex Mono' };
+export const FONTS = Object.entries(FONT_NAMES).map(([key, name]) => ({ key, name, css: F[key] }));
+export const FONT_CSS = Object.fromEntries(FONTS.map((f) => [f.key, f.css]));
+
+/** A style with the customer's own colours and fonts laid over it. */
+export function customise(base, c = {}) {
+  if (!c || !Object.keys(c).length) return base;
+  const p = palette({
+    name: base.name, dark: c.ink ? lum(c.bg || base.bg[0]) < 0.4 : base.dark,
+    bg: [c.bg || base.bg[0], c.bg2 || base.bg[1]], ink: c.ink || base.ink, accent: c.accent || base.accent,
+    land: c.land || base.land, sea: c.sea || base.sea,
+    coast: c.land || c.ink ? undefined : base.coast, card: c.card || (c.bg || c.ink ? undefined : base.card),
+  });
+  return { ...base, ...p, display: FONT_CSS[c.display] || base.display, body: FONT_CSS[c.body] || base.body,
+    key: base.key + ':' + ['bg', 'bg2', 'ink', 'accent', 'land', 'sea', 'card'].map((k) => c[k] || '').join(',') };
+}
+function lum(h) { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }

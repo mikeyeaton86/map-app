@@ -49,7 +49,20 @@
     <section class="pane" data-pane="style">
       <h3>Design style</h3>
       <div class="swatches" id="palettes"></div>
-      <label class="field inline"><span>Accent colour</span><input type="color" id="accent"><button class="link" id="accentReset">Reset</button></label>
+      <div class="custom" id="custom">
+        <div class="custom-head"><h4>Your colours and fonts</h4><button class="link" id="customReset">Reset to style</button></div>
+        <div class="colours">
+          <label><input type="color" data-c="bg"><span>Background</span></label>
+          <label><input type="color" data-c="bg2"><span>Background edge</span></label>
+          <label><input type="color" data-c="ink"><span>Text</span></label>
+          <label><input type="color" data-c="accent"><span>Accent</span></label>
+          <label><input type="color" data-c="card"><span>Cards</span></label>
+          <label><input type="color" data-c="land"><span>Land</span></label>
+          <label><input type="color" data-c="sea"><span>Sea</span></label>
+        </div>
+        <label class="field"><span>Heading font</span><select data-f="display" id="fontDisplay"></select></label>
+        <label class="field"><span>Body font</span><select data-f="body" id="fontBody"></select></label>
+      </div>
       <h3>View</h3>
       <div class="seg" id="projection"><button data-v="globe">3D globe</button><button data-v="flat" data-pro>Flat map <em class="pro-tag">Pro</em></button></div>
       <h3>Buildings</h3>

@@ -339,3 +339,18 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .links a b { font-weight: 600; } .links a small { color: var(--muted); } .links a i { font-style: normal; color: var(--muted); font-size: 10px; }
 .actions + .links { margin-top: 10px; }
 .made-with[hidden] { display: none; }
+
+/* Customise: colours and fonts on every plan */
+.custom { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--card) 60%, transparent); display: grid; gap: 12px; }
+.custom-head { display: flex; align-items: center; justify-content: space-between; }
+.custom-head h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 6px; }
+.colours label { display: grid; justify-items: center; gap: 4px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.2; cursor: pointer; }
+.colours input[type=color] { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+.colours input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.colours input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.colours input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; }
+.colours label.is-set span { color: var(--ink); font-weight: 500; }
+/* A custom card colour wins over the card finish (the paper grain stays). */
+.app[data-card-custom] :is(.mk-card, .mk-live, .mk-glyph) { background-color: var(--card); color: var(--card-ink); }
+.app[data-card-custom] .mk-card :is(small, span) { color: inherit; }

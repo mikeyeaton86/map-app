@@ -3,6 +3,7 @@
 // equirectangular sheet (4 x 2 units), panned and zoomed from straight above.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Spin } from './spin.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
@@ -55,7 +56,9 @@ export class Globe {
     this.scene.add(this.camera, this.amb);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.07, enablePan: false, minDistance: 1.32, maxDistance: 6, rotateSpeed: 0.5, zoomSpeed: 0.7 });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.07, enablePan: false, minDistance: 1.32, maxDistance: 6, rotateSpeed: 0.5, zoomSpeed: 0.7, enableRotate: false, enableZoom: false });
+    // On the globe, rotation and zoom are handled by Spin (grab, fling, inertia); OrbitControls only pans the flat map.
+    this.spin = new Spin(this);
     this.controls.addEventListener('start', () => { this.userActive = true; this.flight = null; });
     this.controls.addEventListener('end', () => { this.userActive = false; this.idleSince = performance.now(); });
     this.idleSince = performance.now();
@@ -126,14 +129,14 @@ export class Globe {
     const ctl = this.controls;
     this.flight = null;
     if (flat) {
-      Object.assign(ctl, { enableRotate: false, enablePan: true, screenSpacePanning: true, minDistance: 0.25, maxDistance: 5.6 });
+      Object.assign(ctl, { enableRotate: false, enableZoom: true, enablePan: true, screenSpacePanning: true, minDistance: 0.25, maxDistance: 5.6 });
       ctl.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
       ctl.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
       const t = this.P(c.lat, c.lon); ctl.target.copy(t);
       this.camera.up.set(0, 1, 0);
       this.camera.position.set(t.x, t.y, Math.min(d - R, 3.4));
     } else {
-      Object.assign(ctl, { enableRotate: true, enablePan: false, screenSpacePanning: true, minDistance: 1.32, maxDistance: 6 });
+      Object.assign(ctl, { enableRotate: false, enableZoom: false, enablePan: false, screenSpacePanning: true, minDistance: 1.32, maxDistance: 6 });
       ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
       ctl.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
       ctl.target.set(0, 0, 0);
@@ -463,9 +466,9 @@ export class Globe {
 
   /** Screen position + facing factor for a surface point, used by DOM markers. */
   project(v, out) {
-    const wp = v.clone().applyMatrix4(this.world.matrixWorld);
-    const toCam = this.camera.position.clone().sub(wp).normalize();
-    out.facing = this.flat ? 1 : wp.clone().normalize().dot(toCam);
+    const wp = (this._wp ||= new THREE.Vector3()).copy(v).applyMatrix4(this.world.matrixWorld);
+    const toCam = (this._tc ||= new THREE.Vector3()).copy(this.camera.position).sub(wp).normalize();
+    out.facing = this.flat ? 1 : toCam.dot(wp) / (wp.length() || 1);
     wp.project(this.camera);
     out.x = (wp.x * 0.5 + 0.5) * this.w; out.y = (-wp.y * 0.5 + 0.5) * this.h; out.z = wp.z;
     return out;
@@ -498,11 +501,10 @@ export class Globe {
       this.camera.position.copy(slerp(f.from.clone().normalize(), f.to.clone().normalize(), e).multiplyScalar(len));
       this.camera.lookAt(0, 0, 0);
       if (t >= 1) this.flight = null;
-    } else if (!this.flat && this.autoRotate && !this.userActive && now - this.idleSince > 2500 && !this.reduced) {
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.05);
-      this.camera.position.applyQuaternion(q);
+    } else if (!this.flat) {
+      this.spin.update(dt, now);
     }
-    this.controls.update();
+    if (this.flat) this.controls.update();
     if (this.flat) {
       // Keep the sheet in view: clamp panning to the map.
       const tg = this.controls.target, cx = THREE.MathUtils.clamp(tg.x, -2, 2), cy = THREE.MathUtils.clamp(tg.y, -1, 1);
