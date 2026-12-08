@@ -196,6 +196,7 @@ export class Globe {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     g.fillStyle = pal.sea; g.fillRect(0, 0, W, H);
+    if (style === 'dots') return this.paintDots(c, g, W, H, pal, polys);
 
     // Land fill: hillshade (relief) or flat colour (atlas), clipped to the vector coastline.
     const shade = style === 'relief' ? await (this._shade ||= loadImage(`${this.base}tex/relief-${this.hiRes ? 8 : 4}k.jpg`)).catch(() => null) : null;
@@ -213,9 +214,23 @@ export class Globe {
           path.closePath();
         }
       }
+      if (style === 'engraved') {
+        // Engraved: hatched sea and rippled water lines around every coast, like an old copperplate chart.
+        g.strokeStyle = pal.coast; g.globalAlpha = 0.28; g.lineWidth = W / 8192;
+        for (let y = 0; y < H; y += W / 1600) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+        for (const [lw, a] of [[22, 0.1], [14, 0.16], [8, 0.24], [4, 0.36]]) { g.globalAlpha = a; g.lineWidth = (W / 8192) * lw; g.stroke(path); }
+        g.globalAlpha = 1;
+      }
       g.save(); g.clip(path, 'evenodd');
     }
     g.fillStyle = pal.land; g.fillRect(0, 0, W, H);
+    if (style === 'engraved') {
+      // Faint paper grain on land.
+      const n = document.createElement('canvas'); n.width = n.height = 256; const ng = n.getContext('2d'); const id = ng.createImageData(256, 256);
+      for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 60; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+      ng.putImageData(id, 0, 0); g.globalAlpha = 0.08; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, W, H);
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
     if (shade) {
       // Hillshade baked offline from NASA 10K topography; 50% grey is flat, so soft-light keeps the palette colour.
       g.globalCompositeOperation = pal.dark ? 'overlay' : 'soft-light';
@@ -226,13 +241,43 @@ export class Globe {
     if (polys) {
       g.restore();
       g.strokeStyle = pal.coast; g.lineJoin = 'round';
-      g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : 1.1); g.globalAlpha = style === 'atlas' ? 0.9 : 0.55;
+      g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : style === 'engraved' ? 2.2 : 1.1); g.globalAlpha = style === 'relief' ? 0.55 : 0.9;
       g.stroke(path); g.globalAlpha = 1;
     }
     if (style === 'atlas') {
       g.strokeStyle = pal.grat; g.lineWidth = W / 4096;
       for (let lon = -180; lon <= 180; lon += 15) { const x = ((lon + 180) / 360) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (let lat = -75; lat <= 75; lat += 15) { const y = ((90 - lat) / 180) * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+
+  /** Dot matrix: land drawn as a grid of round dots, latitude-corrected so they stay round on the globe. */
+  paintDots(c, g, W, H, pal, polys) {
+    const mw = 1440, mh = 720, m = document.createElement('canvas'); m.width = mw; m.height = mh;
+    const mg = m.getContext('2d');
+    if (polys) {
+      mg.fillStyle = '#000';
+      for (const poly of polys) for (const ring of poly) {
+        const pts = []; let off = 0, prev = ring[0][0];
+        for (const [lon, lat] of ring) { if (lon - prev > 180) off -= 360; else if (prev - lon > 180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+        const wrap = Math.round((pts[pts.length - 1][0] - pts[0][0]) / 360);
+        if (wrap) { const pole = pts.reduce((a, p) => a + p[1], 0) < 0 ? -90 : 90; pts.push([pts[pts.length - 1][0], pole], [pts[0][0], pole]); }
+        for (const shift of [-360, 0, 360]) { mg.beginPath(); pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * mw, y = ((90 - lat) / 180) * mh; k ? mg.lineTo(x, y) : mg.moveTo(x, y); }); mg.closePath(); mg.fill('evenodd'); }
+      }
+    }
+    const mask = mg.getImageData(0, 0, mw, mh).data;
+    const step = 0.9; // degrees of latitude between rows
+    g.fillStyle = pal.dark ? pal.coast : pal.ink;
+    for (let lat = -88; lat <= 88; lat += step) {
+      const k = Math.cos(lat * DEG), dl = step / Math.max(k, 0.08);
+      const y = ((90 - lat) / 180) * H, ry = (W / 360) * step * 0.3, rx = ry / Math.max(k, 0.08);
+      for (let lon = -180 + (Math.round((lat + 90) / step) % 2) * dl / 2; lon < 180; lon += dl) {
+        const mx = Math.floor(((lon + 180) / 360) * mw), my = Math.floor(((90 - lat) / 180) * mh);
+        if (mask[(my * mw + mx) * 4 + 3] > 128) { g.beginPath(); g.ellipse(((lon + 180) / 360) * W, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+      }
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
@@ -258,7 +303,8 @@ export class Globe {
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
       this.atmo.visible = false;
-      this.amb.intensity = style === 'atlas' ? 1.95 : 1.3; this.key.intensity = style === 'atlas' ? 1.15 : 1.9; this.fill.intensity = 0.15;
+      const flatLit = style !== 'relief';
+      this.amb.intensity = flatLit ? 1.95 : 1.3; this.key.intensity = flatLit ? 1.15 : 1.9; this.fill.intensity = 0.15;
     }
     m.needsUpdate = true;
     if (old && old !== this.painted) old.dispose();

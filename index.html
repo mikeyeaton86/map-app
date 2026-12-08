@@ -15,6 +15,7 @@
   <aside class="editor" id="editor" aria-label="Map editor">
     <div class="ed-head">
       <div class="brand">Map Studio</div>
+      <div class="seg plan" id="plan" title="Preview what each plan includes"><button data-v="lite">Lite</button><button data-v="pro">Pro</button></div>
       <button class="icon-btn ed-close" id="edClose" aria-label="Close editor">✕</button>
     </div>
     <div class="tabs" role="tablist">
@@ -48,11 +49,14 @@
     </section>
 
     <section class="pane" data-pane="style">
-      <h3>Palette</h3>
+      <h3>Design style</h3>
       <div class="swatches" id="palettes"></div>
       <label class="field inline"><span>Accent colour</span><input type="color" id="accent"><button class="link" id="accentReset">Reset</button></label>
       <h3>View</h3>
-      <div class="seg" id="projection"><button data-v="globe">3D globe</button><button data-v="flat">Flat map</button></div>
+      <div class="seg" id="projection"><button data-v="globe">3D globe</button><button data-v="flat" data-pro>Flat map <em class="pro-tag">Pro</em></button></div>
+      <h3>Buildings</h3>
+      <div class="seg" id="bldMode"><button data-v="landmarks" data-pro>City landmarks <em class="pro-tag">Pro</em></button><button data-v="own">Own buildings</button></div>
+      <p class="hint">City landmarks shows the landmark wherever a city has one. Own buildings shows each location's chosen building.</p>
       <h3>Surface</h3>
       <div class="choices" id="globes"></div>
       <h3>Marker</h3>
@@ -102,6 +106,7 @@
       <section class="sheet" id="sheet" hidden aria-live="polite"></section>
       <div class="place-hint" id="placeHint" hidden>Click anywhere on the globe to drop a location. <button class="link" id="placeCancel">Cancel</button></div>
       <span class="credit" id="credit">Imagery: NASA Blue Marble</span>
+      <a class="made-with" id="madeWith" href="#" hidden>Made with Map Studio</a>
       <button class="btn edit-fab" id="editFab">Edit map</button>
     </div>
   </main>
@@ -116,7 +121,7 @@
     <div class="pk-cats" id="pkCats"></div>
   </div>
   <div class="pk-add" id="pkAdd" hidden>
-    <span class="btn ghost file">Upload .glb<input type="file" id="pkFile" accept=".glb,.gltf,model/gltf-binary"></span>
+    <span class="btn ghost file" data-pro>Upload .glb<input type="file" id="pkFile" accept=".glb,.gltf,model/gltf-binary"></span>
     <form id="pkUrlForm"><input id="pkUrl" type="url" placeholder="or paste a link to a .glb (https://…)"><button class="btn ghost">Add</button></form>
     <p class="hint" id="pkStatus">Photoreal scans and licensed landmark models work best as GLB under 20 MB. Links travel with your embed; uploads stay in this browser.</p>
   </div>

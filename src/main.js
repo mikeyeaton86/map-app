@@ -1,11 +1,13 @@
 import { Globe } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
-import { PALETTES, MARKER_STYLES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
+import { MARKER_STYLES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
 import { thumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
 import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
+import { STYLES, STYLE_MAP } from './styles.js';
+import { parseLinks, siteOf } from './links.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -15,7 +17,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { projection: 'globe', models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'ivory', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -41,7 +43,15 @@ const globe = new Globe($('#gl'), BASE);
 if (import.meta.env.DEV) window.__globe = globe;
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
-const styleFor = (l) => l.style || S.markerStyle;
+// ---------- Plans: Lite and Pro ----------
+// Pro unlocks the premium markers, surfaces, styles, flat map, landmarks, your own 3D models,
+// business details (hours, phone, hotels, booking and review links) and unbranded embeds.
+const PRO_MARKERS = new Set(['sticker', 'model', 'live']);
+const LITE_MAX = 10;
+const isPro = () => S.plan !== 'lite';
+const styleFor = (l) => { const m = l.style || S.markerStyle; return !isPro() && PRO_MARKERS.has(m) ? 'tether' : m; };
+// Map-wide option: show each city's landmark instead of the location's own building.
+const shown = (l) => { const lm = S.landmarks && isPro() && !l.photo && CITY_LANDMARKS[l.city]; const out = lm ? { ...l, building: `lm:${lm[0]}` } : l; return isPro() ? out : { ...out, stars: '', price: '' }; };
 // Your own 3D models arrive asynchronously; redraw whatever shows them.
 let readyT;
 onModelReady((key) => {
@@ -51,13 +61,18 @@ onModelReady((key) => {
 });
 // The title steps back when you zoom into the imagery.
 globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
-const pal = () => PALETTES[S.palette] || PALETTES.ivory;
+const pal = () => { const p = STYLE_MAP[S.palette] || STYLE_MAP.ivory; return !isPro() && p.pro ? STYLE_MAP.ivory : p; };
+const surface = () => (!isPro() && GLOBES[S.globe]?.pro ? 'satellite' : S.globe);
 
 function applyTheme() {
   const p = pal(), r = app.style;
   r.setProperty('--bg1', p.bg[0]); r.setProperty('--bg2', p.bg[1]); r.setProperty('--ink', p.ink);
   r.setProperty('--muted', p.muted); r.setProperty('--line', p.line); r.setProperty('--panel', p.panel);
   r.setProperty('--card', p.card); r.setProperty('--accent', S.accent || p.accent);
+  // Type pairing for everything on the map; the editor keeps its own fonts.
+  stage.style.setProperty('--serif', p.display); stage.style.setProperty('--sans', p.body);
+  app.dataset.plan = isPro() ? 'pro' : 'lite';
+  $('#madeWith').hidden = isPro();
   document.body.style.background = p.bg[1];
   app.dataset.finish = S.finish;
   stage.dataset.bg = S.background;
@@ -66,19 +81,20 @@ function applyTheme() {
 
 let surfaceKey = '';
 async function renderGlobe() {
-  const key = S.globe + S.palette;
-  if (key !== surfaceKey) { surfaceKey = key; await globe.setSurface(S.globe, pal()); }
-  $('#credit').hidden = S.globe !== 'satellite';
+  const sf = surface(), key = sf + pal().key;
+  if (key !== surfaceKey) { surfaceKey = key; await globe.setSurface(sf, pal()); }
+  $('#credit').hidden = sf !== 'satellite';
 }
 function renderScene() {
   applyTheme();
   renderGlobe();
   const wasFlat = globe.flat;
-  globe.setProjection(S.projection === 'flat');
-  app.dataset.projection = S.projection;
+  const proj = isPro() ? S.projection : 'globe';
+  globe.setProjection(proj === 'flat');
+  app.dataset.projection = proj;
   globe.setRoutes(S.locations, S.routes, S.accent || pal().accent);
-  globe.setModels(S.locations.filter((l) => styleFor(l) === 'model'), S.markerSize);
-  layer.set(S.locations, styleFor, selected);
+  globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
+  layer.set(S.locations.map(shown), styleFor, selected);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
   if (wasFlat !== globe.flat && S.locations.length) setTimeout(frameAll, 30);
@@ -101,23 +117,26 @@ function renderSheet() {
   const sh = $('#sheet');
   const i = S.locations.findIndex((l) => l.id === selected), l = S.locations[i];
   if (!l) { sh.hidden = true; globe.setInset(0, 0); return; }
-  const m = mediaFor(l);
+  const m = mediaFor(shown(l));
   const media = styleFor(l) === 'live' && m.video ? `<video src="${esc(m.video)}" autoplay muted loop playsinline></video>`
     : styleFor(l) === 'live' && m.live ? '<canvas width="720" height="540"></canvas>'
     : `<img src="${esc(m.photo)}" alt="">`;
   const isTour = /tickets/i.test(l.cta || '');
-  const isHotel = !!(l.stars || l.price || l.checkin || l.rating);
+  const biz = isPro();
+  const books = biz ? parseLinks(l.bookings) : [], reviews = biz ? parseLinks(l.reviews_links) : [];
+  const linkRow = (title, items, rev) => items.length ? `<div class="links"><span>${title}</span>${items.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.site)}${rev && x.rating ? ` <b>${esc(x.rating)}★</b>` : ''}${rev && x.count ? ` <small>(${esc(x.count)})</small>` : ''}<i aria-hidden="true">↗</i></a>`).join('')}</div>` : '';
+  const isHotel = biz && !!(l.stars || l.price || l.checkin || l.rating);
   const word = (r) => (r >= 9 ? 'Exceptional' : r >= 8.5 ? 'Excellent' : r >= 8 ? 'Very good' : r >= 7 ? 'Good' : 'Rated');
   const hotelMeta = isHotel && (l.stars || l.rating) ? `<div class="hotel-meta">${l.stars ? `<span class="stars" aria-label="${+l.stars} star hotel">${'★'.repeat(+l.stars)}</span>` : ''}${l.rating ? `<span class="score"><b>${esc(String(l.rating))}</b>${word(+l.rating)}${l.reviews ? ` · ${esc(Number(l.reviews).toLocaleString())} reviews` : ''}</span>` : ''}</div>` : '';
-  const amen = (l.amenities || '').split(',').map((a) => a.trim()).filter(Boolean);
+  const amen = (biz ? l.amenities || '' : '').split(',').map((a) => a.trim()).filter(Boolean);
   const amenities = amen.length ? `<ul class="amenities">${amen.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
-  const price = l.price ? `<div class="price"><small>From</small><b>${esc(l.price)}</b><small>per night</small></div>` : '';
-  const st = status(l.hours, l.lat, l.lon);
+  const price = biz && l.price ? `<div class="price"><small>From</small><b>${esc(l.price)}</b><small>per night</small></div>` : '';
+  const st = biz ? status(l.hours, l.lat, l.lon) : null;
   const week = st ? `<details class="hours"><summary><span class="dot${st.open ? ' is-open' : ''}${st.soon ? ' is-soon' : ''}"></span>${esc(st.text)}</summary>
       <table>${weekRows(l.hours).map((r, d) => `<tr${d === st.today ? ' class="today"' : ''}><th>${r.day}</th><td>${esc(r.text)}</td></tr>`).join('')}</table></details>` : '';
   const actions = [
     l.url ? `<a class="btn cta" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.cta || 'Learn more')}</a>` : '',
-    l.phone ? `<a class="btn ${l.url ? 'ghost' : 'cta'} call" href="${esc(telHref(l.phone))}" aria-label="Call ${esc(l.name)} on ${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>` : '',
+    biz && l.phone ? `<a class="btn ${l.url ? 'ghost' : 'cta'} call" href="${esc(telHref(l.phone))}" aria-label="Call ${esc(l.name)} on ${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>` : '',
   ].filter(Boolean).join('');
   sh.innerHTML = `<div class="sheet-media">${media}<button class="icon-btn close" aria-label="Close">✕</button></div>
     <div class="sheet-body">
@@ -125,11 +144,13 @@ function renderSheet() {
       <h2>${esc(l.name)}</h2>
       ${hotelMeta}
       ${week}
-      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${l.checkin || l.checkout ? `<div><dt>Check-in</dt><dd>${l.checkin ? `From ${esc(l.checkin)}` : ''}${l.checkin && l.checkout ? ' · ' : ''}${l.checkout ? `check-out by ${esc(l.checkout)}` : ''}</dd></div>` : ''}${l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
+      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${isHotel && (l.checkin || l.checkout) ? `<div><dt>Check-in</dt><dd>${l.checkin ? `From ${esc(l.checkin)}` : ''}${l.checkin && l.checkout ? ' · ' : ''}${l.checkout ? `check-out by ${esc(l.checkout)}` : ''}</dd></div>` : ''}${biz && l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
       ${l.desc ? `<p>${esc(l.desc)}</p>` : ''}
       ${amenities}
+      ${linkRow('Reviews', reviews, true)}
       ${price}
       ${actions ? `<div class="actions">${actions}</div>` : ''}
+      ${linkRow(isHotel ? 'Also book on' : 'Book on', books)}
       <div class="step"><button class="link" data-step="-1">← Previous</button><button class="link" data-step="1">Next →</button></div>
     </div>`;
   sh.hidden = false;
@@ -198,6 +219,7 @@ $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').chec
 
 // ---------- Editor: locations ----------
 function addLocation(p) {
+  if (!isPro() && S.locations.length >= LITE_MAX) { toast(`Lite maps hold up to ${LITE_MAX} locations. Switch to Pro for unlimited.`); return; }
   const l = { id: uid(), name: p.name, city: p.city || '', lat: p.lat, lon: p.lon, building: suggestFor(p.city), date: '', info: '', desc: '', cta: 'Learn more', url: '', style: null, glyph: '★' };
   S.locations.push(l); save(); renderScene(); renderList(l.id); select(l.id, true);
   updateEmbed();
@@ -207,7 +229,7 @@ function renderList(openId) {
   const sOpts = `<option value="">Map default</option>` + Object.entries(MARKER_STYLES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
   $('#locList').innerHTML = S.locations.map((l) => `
     <li class="loc${l.id === openId ? ' is-open' : ''}${l.id === selected ? ' is-sel' : ''}" data-id="${l.id}">
-      <div class="loc-row"><img src="${esc(mediaFor(l).photo)}" alt="">
+      <div class="loc-row"><img src="${esc(mediaFor(shown(l)).photo)}" alt="">
         <button class="loc-name" data-act="toggle" aria-expanded="${l.id === openId}"><b>${esc(l.name)}</b><small>${esc([l.city, l.date].filter(Boolean).join(' · '))}</small></button>
         <span class="loc-actions"><button data-act="up" aria-label="Move up">↑</button><button data-act="down" aria-label="Move down">↓</button><button data-act="del" aria-label="Delete">✕</button></span></div>
       <div class="loc-form">
@@ -215,7 +237,7 @@ function renderList(openId) {
         <div class="row2"><label class="field"><span>Date or hours</span><input data-k="date" value="${esc(l.date)}"></label><label class="field"><span>Details line</span><input data-k="info" value="${esc(l.info)}"></label></div>
         <label class="field"><span>Description</span><input data-k="desc" value="${esc(l.desc)}"></label>
         <div class="row2"><label class="field"><span>Button label</span><input data-k="cta" value="${esc(l.cta)}"></label><label class="field"><span>Link</span><input type="url" data-k="url" value="${esc(l.url)}" placeholder="https://"></label></div>
-        <details class="hotel-ed"${l.stars || l.price || l.checkin ? ' open' : ''}><summary>Hotel details</summary>
+        <details class="hotel-ed pro-only"${l.stars || l.price || l.checkin ? ' open' : ''}><summary>Hotel details <em class="pro-tag">Pro</em></summary>
           <div class="row2"><label class="field"><span>Stars</span><select data-k="stars"><option value="">None</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${+l.stars === n ? ' selected' : ''}>${'★'.repeat(n)}</option>`).join('')}</select></label>
             <label class="field"><span>Price from (per night)</span><input data-k="price" value="${esc(l.price || '')}" placeholder="CA$420"></label></div>
           <div class="row2"><label class="field"><span>Guest rating (out of 10)</span><input data-k="rating" inputmode="decimal" value="${esc(l.rating || '')}" placeholder="9.2"></label>
@@ -224,8 +246,10 @@ function renderList(openId) {
             <label class="field"><span>Check-out by</span><input data-k="checkout" value="${esc(l.checkout || '')}" placeholder="11:00"></label></div>
           <label class="field"><span>Amenities (comma separated)</span><input data-k="amenities" value="${esc(l.amenities || '')}" placeholder="Spa, Pool, Restaurant, Free Wi-Fi"></label>
         </details>
-        <label class="field"><span>Phone</span><input type="tel" data-k="phone" value="${esc(l.phone || '')}" placeholder="+1 416 555 0134"></label>
-        <div class="field hours-ed"><span>Opening hours <button class="link" data-act="hoursCopy" type="button">Copy Monday to weekdays</button></span>
+        <label class="field pro-only"><span>Booking links <em class="pro-tag">Pro</em></span><textarea data-k="bookings" rows="2" placeholder="https://www.expedia.com/…&#10;https://www.booking.com/…">${esc(l.bookings || '')}</textarea><small class="hint">One link per line: Expedia, Booking.com, Hotels.com, Airbnb, OpenTable and more are named automatically.</small></label>
+        <label class="field pro-only"><span>Review links <em class="pro-tag">Pro</em></span><textarea data-k="reviews_links" rows="2" placeholder="https://www.yelp.com/biz/… 4.5 1203&#10;https://www.tripadvisor.com/… 4.8 860">${esc(l.reviews_links || '')}</textarea><small class="hint">One per line, optionally followed by the rating and review count. Yelp, Google, Tripadvisor and more.</small></label>
+        <label class="field pro-only"><span>Phone <em class="pro-tag">Pro</em></span><input type="tel" data-k="phone" value="${esc(l.phone || '')}" placeholder="+1 416 555 0134"></label>
+        <div class="field hours-ed pro-only"><span>Opening hours <em class="pro-tag">Pro</em> <button class="link" data-act="hoursCopy" type="button">Copy Monday to weekdays</button></span>
           ${DAYS.map((d, n) => `<label><b>${d}</b><input data-k="hours" data-d="${n}" value="${esc((l.hours || [])[n] || '')}" placeholder="–"></label>`).join('')}
           <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave a day empty when closed, or all days empty to hide hours. Shown in local time.</small></div>
         <div class="field"><span>Building</span>${buildingButton(l)}</div>
@@ -236,7 +260,7 @@ function renderList(openId) {
           <span class="btn ghost file">Upload photo<input type="file" accept="image/*" data-up="photo"></span>
           <span class="btn ghost file">Upload clip<input type="file" accept="video/mp4,video/webm,video/quicktime" data-up="video"></span>
           <span class="btn ghost file">Upload cut-out PNG<input type="file" accept="image/png,image/webp" data-up="cutout"></span>
-          <span class="btn ghost file">Upload 3D model<input type="file" accept=".glb,.gltf,model/gltf-binary" data-up="model"></span>
+          <span class="btn ghost file pro-only">Upload 3D model <em class="pro-tag">Pro</em><input type="file" accept=".glb,.gltf,model/gltf-binary" data-up="model"></span>
         </div>
         <p class="hint">Uploaded clips play in this browser session only in the prototype.</p>
       </div></li>`).join('');
@@ -266,7 +290,7 @@ $('#locList').addEventListener('input', (e) => {
   else l[k] = k === 'style' ? (e.target.value || null) : e.target.value;
   save();
   clearTimeout(e.target._t);
-  e.target._t = setTimeout(() => { renderScene(); const li = e.target.closest('.loc'); $('.loc-name b', li).textContent = l.name; $('.loc-name small', li).textContent = [l.city, l.date].filter(Boolean).join(' · '); $('.loc-row img', li).src = mediaFor(l).photo; updateEmbed(); }, e.target.tagName === 'SELECT' ? 0 : 350);
+  e.target._t = setTimeout(() => { renderScene(); const li = e.target.closest('.loc'); $('.loc-name b', li).textContent = l.name; $('.loc-name small', li).textContent = [l.city, l.date].filter(Boolean).join(' · '); $('.loc-row img', li).src = mediaFor(shown(l)).photo; updateEmbed(); }, e.target.tagName === 'SELECT' ? 0 : 350);
 });
 $('#locList').addEventListener('change', async (e) => {
   const kind = e.target.dataset.up; if (!kind || !e.target.files[0]) return;
@@ -399,7 +423,7 @@ search.addEventListener('keydown', (e) => {
 results.addEventListener('pointerdown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pickHit(+li.dataset.i); } });
 search.addEventListener('blur', () => setTimeout(() => { hits = []; drawHits(); }, 150));
 
-$('#preset').addEventListener('change', (e) => { S = fromPreset(e.target.value); selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed(); });
+$('#preset').addEventListener('change', (e) => { S = { ...fromPreset(e.target.value), plan: S.plan }; selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed(); });
 for (const k of ['title', 'subtitle']) $(`#${k}`).addEventListener('input', (e) => { S[k] = e.target.value; save(); $('#tTitle').textContent = S.title; $('#tSub').textContent = S.subtitle; updateEmbed(); });
 
 // ---------- Editor: style ----------
@@ -412,10 +436,32 @@ function set(path, v) {
   if (b) S[a][b] = v; else S[a] = v;
   save(); syncControls(); renderScene(); updateEmbed();
 }
-choiceGroup($('#palettes'), Object.entries(PALETTES), 'palette', (k, p) => `<button class="swatch" data-v="${k}"><i style="background:linear-gradient(135deg,${p.bg[0]} 0 45%,${p.ink} 45% 70%,${p.accent} 70%)"></i><span>${p.name}</span></button>`);
-choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"><span class="globe-thumb g-${k}"></span><b>${g.name}</b><small>${g.note}</small></button>`);
-choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"><b>${m.name}</b><small>${m.note}</small></button>`);
+$('#palettes').innerHTML = STYLES.map((p) => `<button class="swatch style-sw" data-v="${p.key}"${p.pro ? ' data-pro' : ''}><i style="background:${p.bg[0]};color:${p.ink}"><em style="font-family:${p.display}">Aa</em><s style="background:${p.accent}"></s><u style="background:${p.sea}"></u></i><span>${p.name}${p.pro ? ' <em class="pro-tag">Pro</em>' : ''}</span></button>`).join('');
+$('#palettes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const st = STYLE_MAP[b.dataset.v], d = st.defaults;
+  // A design style sets the whole look; every part can still be changed afterwards.
+  S.palette = st.key; S.accent = null;
+  if (d.globe) S.globe = d.globe; if (d.markerStyle) S.markerStyle = d.markerStyle; if (d.finish) S.finish = d.finish; if (d.route) S.routes.style = d.route;
+  surfaceKey = ''; save(); syncControls(); renderScene(); updateEmbed();
+});
+choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
+choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"${PRO_MARKERS.has(k) ? ' data-pro' : ''}><b>${m.name}${PRO_MARKERS.has(k) ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${m.note}</small></button>`);
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
+// Plan switch, and a guard that stops Lite maps from picking Pro options.
+$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
+document.addEventListener('click', (e) => {
+  if (isPro()) return;
+  const t = e.target.closest('[data-pro], .pro-only');
+  if (!t || !t.closest('#editor, #picker')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  toast('That is a Pro feature. Switch the plan to Pro at the top of the editor to try it.');
+}, true);
+function toast(msg) {
+  let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 3200);
+}
+$('#bldMode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('landmarks', b.dataset.v === 'landmarks'); });
 $('#projection').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('projection', b.dataset.v); });
 $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('routes.style', b.dataset.v); });
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
@@ -432,7 +478,7 @@ function syncControls() {
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
   on('#palettes', S.palette); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
-  on('#projection', S.projection); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
+  on('#plan', isPro() ? 'pro' : 'lite'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   $('#accent').value = S.accent || pal().accent;
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
@@ -503,6 +549,8 @@ updateEmbed();
 // Globe thumbnails in the Style tab
 $$('.g-satellite').forEach((n) => (n.style.backgroundImage = `radial-gradient(circle at 35% 30%, transparent 40%, rgba(0,0,0,.35)), url(${BASE}tex/earth-blue-marble.jpg)`));
 $$('.g-relief').forEach((n) => (n.style.background = 'radial-gradient(circle at 35% 30%, #fff, #d9d3c8 70%, #b9b1a3)'));
+$$('.g-engraved').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 3px, rgba(90,70,40,.18) 3px 4px), radial-gradient(circle at 35% 30%, #efe3c8, #cdbf9c)'));
+$$('.g-dots').forEach((n) => (n.style.background = 'radial-gradient(circle, rgba(255,255,255,.75) 1.2px, transparent 1.6px) 0 0 / 6px 6px, radial-gradient(circle at 35% 30%, #2a3a55, #0f1d31)'));
 $$('.g-atlas').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), radial-gradient(circle at 35% 30%, #f3efe6, #d6cfc2)'));
 globe.ready.then(() => { $('#loading').classList.add('done'); frameAll(); });
 

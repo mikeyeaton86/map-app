@@ -314,3 +314,24 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .hotel-ed { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 4px 0 10px; }
 .hotel-ed summary { cursor: pointer; font-size: 13px; font-weight: 500; }
 .hotel-ed[open] summary { margin-bottom: 8px; }
+
+/* Design style gallery */
+.style-sw i { position: relative; display: block; overflow: hidden; }
+.style-sw i em { position: absolute; left: 8px; top: 4px; font-style: normal; font-size: 22px; line-height: 1; }
+.style-sw i s { position: absolute; right: 8px; top: 8px; width: 12px; height: 12px; border-radius: 50%; }
+.style-sw i u { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; }
+.pro-tag { font-style: normal; font-size: 9.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: 2px; font-family: var(--sans); }
+[data-plan="pro"] .pro-tag { opacity: .55; }
+[data-plan="lite"] [data-pro], [data-plan="lite"] .pro-only { opacity: .45; }
+.seg.plan { margin: 0 8px 0 auto; width: 120px; padding: 2px; }
+.seg.plan button { padding: 4px 6px; font-size: 12px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: var(--ink); color: var(--bg1); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: .25s; z-index: 99999; max-width: 90vw; }
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.made-with { position: absolute; right: 16px; bottom: 14px; z-index: 5; font-size: 11px; color: var(--muted); background: var(--panel); padding: 4px 10px; border-radius: 999px; text-decoration: none; border: 1px solid var(--line); }
+/* Booking and review links */
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 12px; }
+.links > span { color: var(--muted); width: 100%; }
+.links a { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; color: var(--ink); text-decoration: none; }
+.links a:hover { border-color: var(--ink); }
+.links a b { font-weight: 600; } .links a small { color: var(--muted); } .links a i { font-style: normal; color: var(--muted); font-size: 10px; }
+.actions + .links { margin-top: 10px; }
