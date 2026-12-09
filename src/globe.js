@@ -87,7 +87,11 @@ export class Globe {
       uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 }, uLift: { value: 1 },
       uLandD: { value: new THREE.Vector3(1, 1, 1) }, uSeaD: { value: new THREE.Vector3(1, 1, 1) },
       uLandTo: { value: new THREE.Color() }, uSeaTo: { value: new THREE.Color() }, uLandAmt: { value: 0 }, uSeaAmt: { value: 0 },
+      // Outline terrain: a separate line mask, coloured live (solid, or a two-colour gradient).
+      uLines: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, uLineOn: { value: 0 }, uLineGrad: { value: 0 },
+      uLineA: { value: new THREE.Color('#5B86A3') }, uLineB: { value: new THREE.Color('#C9677E') },
     };
+    this.rc.uLines.value.needsUpdate = true;
     this.sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 128), this.recolour(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })));
     this.world.add(this.sphere);
     this.atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 96, 64), new THREE.ShaderMaterial({
@@ -234,6 +238,7 @@ export class Globe {
     const g = c.getContext('2d');
     if (!g) throw new Error('canvas unavailable');
     g.fillStyle = pal.sea; g.fillRect(0, 0, W, H);
+    if (style === 'lines') return this.paintLines(c, g, W, H, polys);
     if (style === 'dots') return this.paintDots(c, g, W, H, pal, polys);
     const fancy = style === 'neon' || style === 'gradient' || style === 'foil' || style === 'watercolour';
     if (fancy && pal.sea2 && pal.sea2 !== pal.sea) {
@@ -340,6 +345,21 @@ export class Globe {
     return t;
   }
 
+  /** Line mask for the outline terrain: white coastlines and country borders on black (baked offline). */
+  async paintLines(c, g, W, H, polys) {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.strokeStyle = '#fff'; g.lineJoin = 'round';
+    const ring = (path, line, close) => {
+      const pts = []; let off = 0, prev = line[0][0];
+      for (const [lon, lat] of line) { if (lon - prev > 180) off -= 360; else if (prev - lon > 180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+      for (const shift of [-360, 0, 360]) { pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * W, y = ((90 - lat) / 180) * H; k ? path.lineTo(x, y) : path.moveTo(x, y); }); if (close) path.closePath(); }
+    };
+    const coast = new Path2D(); for (const poly of polys || []) for (const r of poly) ring(coast, r, true);
+    g.lineWidth = (W / 8192) * 1.6; g.stroke(coast);
+    const bp = new Path2D(); for (const l of await this.borders().catch(() => [])) ring(bp, l, false);
+    g.lineWidth = (W / 8192) * 1.2; g.globalAlpha = 0.85; g.stroke(bp); g.globalAlpha = 1;
+    const t = new THREE.CanvasTexture(c); return t;
+  }
+
   /** Dot matrix: land drawn as a grid of round dots, latitude-corrected so they stay round on the globe. */
   paintDots(c, g, W, H, pal, polys) {
     const mw = 1440, mh = 720, m = document.createElement('canvas'); m.width = mw; m.height = mh;
@@ -376,7 +396,7 @@ export class Globe {
       Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-uniform sampler2D uMask; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo; uniform vec4 uRect;`)
+uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 if (uOn > 0.5) {
@@ -395,6 +415,13 @@ if (uOn > 0.5) {
     diffuseColor.rgb = max(diffuseColor.rgb * mix(uSeaD, uLandD, lm), 0.0);
   }
 }
+if (uLineOn > 0.5) {
+  float ln = texture2D(uLines, vMapUv).r;
+  // Gradient repeats twice round the globe and once pole to pole, so it meets itself at the date line.
+  float gt = 0.5 + 0.5 * sin(vMapUv.x * 12.566371 + vMapUv.y * 3.14159 * 1.5);
+  vec3 lc = mix(uLineA, uLineB, gt * uLineGrad);
+  diffuseColor.rgb = mix(diffuseColor.rgb, lc, clamp(ln * 1.15, 0.0, 1.0));
+}
 #endif`);
     };
     return mat;
@@ -411,6 +438,18 @@ if (uOn > 0.5) {
     rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
     rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
     rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.distanceToSquared(ONE) + rc.uSeaD.value.distanceToSquared(ONE) > 1e-7 ? 1 : 0);
+  }
+
+  /** Outline colour: { on, a, b, gradient }. Loads the line mask the first time it is needed. */
+  async setLines({ on, a, b, gradient }) {
+    const rc = this.rc;
+    rc.uLineA.value.set(a); rc.uLineB.value.set(b || a); rc.uLineGrad.value = gradient ? 1 : 0;
+    const want = on && this.surface === 'outline';
+    if (want && !this._linesTex) {
+      this._linesP ||= loadImage(`${this.base}tex/terrain-lines-${this.paintHi ? 8 : 4}k.jpg`).then((img) => { const t = this.texFrom(img, false); t.generateMipmaps = true; return t; }).catch(() => null);
+      const t = await this._linesP; if (t) { this._linesTex = t; rc.uLines.value = t; }
+    }
+    rc.uLineOn.value = want && this._linesTex ? 1 : 0;
   }
 
   async landMask() {

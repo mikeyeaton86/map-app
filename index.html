@@ -56,9 +56,19 @@
 
       <h3>Terrain</h3>
       <div class="terrain-row" id="terrain">
-        <button data-v="flat"><span class="tr-thumb" style="--t:url(./tex/terrain-flat-4k.jpg)"></span><b>Flat</b></button>
-        <button data-v="relief"><span class="tr-thumb" style="--t:url(./tex/terrain-relief-4k.jpg)"></span><b>Landscape</b></button>
-        <button data-v="outline"><span class="tr-thumb" style="--t:url(./tex/terrain-outline-4k.jpg)"></span><b>Outline</b></button>
+        <button data-v="flat"><span class="tr-thumb"><img src="./tpl/terrain-flat.png" alt=""></span><b>Flat</b></button>
+        <button data-v="relief"><span class="tr-thumb"><img src="./tpl/terrain-relief.png" alt=""></span><b>Landscape</b></button>
+        <button data-v="outline"><span class="tr-thumb"><img src="./tpl/terrain-outline.png" alt=""></span><b>Outline</b></button>
+      </div>
+
+      <div class="outline-opts pro-only" id="outlineOpts" hidden>
+        <h3>Outline colour <em class="pro-tag">Pro</em></h3>
+        <div class="ol-row">
+          <div class="seg" id="olMode"><button data-v="solid">Solid</button><button data-v="gradient">Gradient</button></div>
+          <button type="button" class="ol-sw" id="olA" aria-label="Outline colour"></button>
+          <button type="button" class="ol-sw" id="olB" aria-label="Second gradient colour"></button>
+        </div>
+        <div class="ol-preview" id="olPreview"></div>
       </div>
 
       <h3>Background</h3>

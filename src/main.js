@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', outline: { gradient: false, a: null, b: null }, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -581,7 +581,25 @@ function applyColours() {
   globe.rc.uLift.value = { light: 1, natural: 0.5, deep: 0 }[w] ?? 1;
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
+  applyOutline();
 }
+/** Outline terrain line colour: Pro picks a colour or a two-colour gradient; Lite gets the default. */
+function outlineCols() {
+  const p = pal(), o = (isPro() && S.outline) || {};
+  return { a: o.a || (p.dark ? '#A7B0BA' : '#6F8796'), b: o.b || '#D08A62', gradient: !!o.gradient };
+}
+function applyOutline() {
+  const o = outlineCols();
+  globe.setLines({ on: true, ...o });
+  $('#outlineOpts').hidden = surface() !== 'outline';
+  $('#olA').style.background = o.a; $('#olB').style.background = o.b; $('#olB').hidden = !o.gradient;
+  $('#olPreview').style.background = o.gradient ? `linear-gradient(90deg, ${o.a}, ${o.b}, ${o.a})` : o.a;
+  $$('#olMode [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === (o.gradient ? 'gradient' : 'solid')));
+}
+const olSet = (patch) => { S.outline = { ...outlineCols(), ...patch }; save(); applyOutline(); updateEmbed(); };
+$('#olMode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) olSet({ gradient: b.dataset.v === 'gradient' }); });
+$('#olA').onclick = (e) => colourPicker.open(e.currentTarget, outlineCols().a, (hex) => olSet({ a: hex }));
+$('#olB').onclick = (e) => colourPicker.open(e.currentTarget, outlineCols().b, (hex) => olSet({ b: hex }));
 $('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.mode = b.dataset.v; save(); syncControls(); renderScene(); syncCustom(true); updateEmbed(); });
 $('#water').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.water = b.dataset.v; save(); syncControls(); applyColours(); updateEmbed(); });
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };

@@ -2,7 +2,7 @@
 // Needs the dev server: npx vite --port 5173. Usage: node tools/bake-terrain.cjs [style ...]
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const styles = process.argv.slice(2).length ? process.argv.slice(2) : ['relief', 'flat', 'outline'];
+const styles = process.argv.slice(2).length ? process.argv.slice(2) : ['relief', 'flat', 'outline', 'lines'];
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 800, height: 600 } })).newPage();
