@@ -518,3 +518,13 @@ details.more[open] summary::after { transform: rotate(45deg); }
 .globes-row .choice { background: rgba(255,255,255,.035); }
 
 @media (min-width: 821px) { .app[data-mode="edit"] .stage[data-device="fit"] .rail { left: calc(50% + 193px); max-width: min(760px, 100% - 580px); } }
+
+/* Touch devices: no live glass blur over the moving globe. Backdrop blur re-composites every frame
+   and is the main cause of stutter on iPad; near-opaque panels look the same and cost nothing. */
+@media (pointer: coarse) {
+  .editor { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 140px), rgb(24,26,28); }
+  .rail, .icon-btn, .trial-pill, .made-with { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .rail, .icon-btn { background: color-mix(in srgb, var(--bg1) 94%, transparent); }
+  [data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph) { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.88); }
+  .mk { will-change: transform; }
+}

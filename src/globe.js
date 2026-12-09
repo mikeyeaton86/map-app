@@ -36,7 +36,13 @@ export class Globe {
     this.el = container;
     this.base = base;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Touch devices (iPad, phones) start at a lighter pixel ratio; the quality governor in tick()
+    // lowers it further if frames run long, and raises it back when there is headroom.
+    this.touch = matchMedia('(pointer: coarse)').matches;
+    this.maxDpr = Math.min(devicePixelRatio, this.touch ? 1.5 : 2);
+    this.dpr = this.maxDpr;
+    this.renderer.setPixelRatio(this.dpr);
+    this.q = { ema: 1 / 60, slowFor: 0, fastFor: 0 };
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -413,10 +419,11 @@ if (uOn > 0.5) {
       const vis = want && ((t.i === ci && t.j === cj) || onScreen(t));
       if (vis) {
         t.used = now;
-        if (!t.tex && !t.loading && loading < 3) {
+        if (!t.tex && !t.loading && loading < 3 && !(this.userActive || this.spin?.coasting)) {
           t.loading = true; loading++;
           loadImage(`${this.base}tex/bm/${t.j}-${t.i}.jpg`).then((img) => {
             t.tex = this.texFrom(img); t.loading = false;
+            this.renderer.initTexture(t.tex); // upload now, not in the middle of a later frame
             // No bump here: the full-res imagery already carries its own terrain shading.
             const mat = this.recolour(new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [t.i / 8, 1 - (t.j + 1) / 4, 1 / 8, 1 / 4]);
             const geo = this.flat ? new THREE.PlaneGeometry(0.5, 0.5) : new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4);
@@ -559,9 +566,24 @@ if (uOn > 0.5) {
     cam.setViewOffset(this.w + c.x + c.l, this.h + c.y, c.x, c.y, this.w, this.h);
   }
 
+  /** Keep frames smooth: drop resolution (and motion blur) when frames run long, restore when calm. */
+  govern(rawDt) {
+    const q = this.q, moving = this.userActive || this.spin?.coasting || this.flight;
+    if (rawDt > 0.25 || document.hidden) return; // tab switches and stalls are not a signal
+    q.ema += (rawDt - q.ema) * 0.08;
+    q.slowFor = q.ema > 1 / 48 ? q.slowFor + rawDt : 0;
+    q.fastFor = q.ema < 1 / 57 && !moving ? q.fastFor + rawDt : 0;
+    if (q.slowFor > 0.6 && this.dpr > 1) { this.setDpr(Math.max(1, this.dpr - 0.25)); q.slowFor = 0; }
+    else if (q.slowFor > 0.6 && this.dpr <= 1) { this.blurOff = true; q.slowFor = 0; }
+    else if (q.fastFor > 4 && !moving && this.dpr < this.maxDpr) { this.setDpr(Math.min(this.maxDpr, this.dpr + 0.25)); q.fastFor = 0; }
+  }
+  setDpr(d) { this.dpr = d; this.renderer.setPixelRatio(d); this.resize(); }
+
   tick() {
     const now = performance.now();
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
+    this.govern(rawDt);
     if (this.flight?.flat) {
       const f = this.flight, t = Math.min(1, (now - f.t0) / f.dur), e = ease(t);
       const tg = f.fromT.clone().lerp(f.toT, e), hgt = THREE.MathUtils.lerp(f.fromH, f.toH, e) + Math.sin(Math.PI * e) * 0.25 * f.fromT.distanceTo(f.toT);
@@ -616,7 +638,7 @@ if (uOn > 0.5) {
     this.renderer.render(this.scene, this.camera);
     // Motion blur while the globe turns: how far the view swung this frame.
     const cp = this.camera.position, pc = this._pc;
-    const motion = this.flat || !this.motionBlur || this.reduced || !pc.lengthSq() ? 0 : cp.angleTo(pc) * Math.max(0.6, 2.2 / cp.length()) + Math.abs(cp.length() - pc.length()) * 0.15;
+    const motion = this.flat || !this.motionBlur || this.blurOff || this.reduced || !pc.lengthSq() ? 0 : cp.angleTo(pc) * Math.max(0.6, 2.2 / cp.length()) + Math.abs(cp.length() - pc.length()) * 0.15;
     pc.copy(cp);
     if (!this.flat) this.blur.apply(this.camera, motion, dt, R);
   }

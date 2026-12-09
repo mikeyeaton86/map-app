@@ -129,12 +129,17 @@ export class MarkerLayer {
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
       const skew = Math.max(-9, Math.min(9, -it.vx * 0.35)), stretch = 1 + Math.min(0.08, Math.abs(it.vx) * 0.004);
       n.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(3)}) skewX(${skew.toFixed(2)}deg) scaleX(${stretch.toFixed(3)})`;
-      n.style.opacity = (vis * grow).toFixed(3);
-      n.style.zIndex = sel ? 9999 : String(1000 - rank);
+      // Only touch the DOM when a value actually changes: style writes are what cost frames on iPad.
+      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(1000 - rank);
+      if (it._op !== op) { n.style.opacity = op; it._op = op; }
+      if (it._zi !== zi) { n.style.zIndex = zi; it._zi = zi; }
       if (it.style === 'tether') {
-        const s = it.sway;
-        n.style.setProperty('--sway', `${s.toFixed(1)}px`);
-        n.querySelector('.mk-thread path').setAttribute('d', `M40 90 Q ${40 + s * 0.2} 45 ${40 + s} 2`);
+        const s = Math.round(it.sway * 2) / 2;
+        if (it._sw !== s) {
+          it._sw = s;
+          n.style.setProperty('--sway', `${s}px`);
+          (it._path ||= n.querySelector('.mk-thread path')).setAttribute('d', `M40 90 Q ${40 + s * 0.2} 45 ${40 + s} 2`);
+        }
       }
     });
   }

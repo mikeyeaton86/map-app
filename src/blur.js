@@ -24,7 +24,7 @@ void main() {
   if (h < 0.0) vel *= clamp(1.0 + h * 6.0, 0.0, 1.0);
 
   vec4 acc = vec4(0.0);
-  const int N = 18;
+  const int N = 12;
   for (int i = 0; i < N; i++) {
     float t = float(i) / float(N - 1) - 0.5;
     acc += texture2D(tFrame, vUv - vel * t);
