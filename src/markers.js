@@ -127,6 +127,8 @@ export class MarkerLayer {
     // Selected first, then markers already open, then the map's own order: a fixed priority, so nothing
     // trades places (or flickers) while the globe turns.
     list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || a.it.i - b.it.i);
+    // While the globe turns, wait longer before folding or opening, so cards don't blink mid-spin.
+    const moving = g.userActive || g.spin?.dragging || g.spin?.coasting;
     const hit = (bx) => placed.some((q) => bx.l < q.r && bx.r > q.l && bx.t < q.b && bx.b > q.t);
     const box3 = this.box3 ||= new THREE.Box3(), cv = this.cv ||= new THREE.Vector3();
     list.forEach(({ it, x, y, f }) => {
@@ -163,7 +165,7 @@ export class MarkerLayer {
       const clash = !sel && hit({ l: test.l - gap, r: test.r + gap, t: test.t - gap, b: test.b + gap });
       if (clash !== !!it.compact) {
         it.flipT = (it.flipT || 0) + dt;
-        if (it.flipT > (it.compact ? 0.35 : 0.12)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
+        if (it.flipT > (it.compact ? 0.35 : 0.12) * (moving ? 2 : 1)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
       } else it.flipT = 0;
       if (m) m.fade = (m.fade ?? 1) + ((it.compact ? 0 : 1) - (m.fade ?? 1)) * (1 - Math.exp(-dt * 10));
       // Folded markers still claim their dot so open ones never cover a pin.
