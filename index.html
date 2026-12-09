@@ -11,11 +11,13 @@
 <body>
 <div class="app" id="app" data-mode="edit">
   <aside class="editor" id="editor" aria-label="Map editor">
+    <div class="sheet-grip" id="sheetGrip" role="separator" aria-label="Drag to resize the editor" tabindex="0"><i></i></div>
     <div class="ed-head">
       <div class="brand"><svg class="tf-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="tfK"><circle cx="32" cy="32" r="28"/></clipPath></defs><g clip-path="url(#tfK)"><rect x="4" width="14" height="64" fill="#D08A62"/><rect x="18" width="14" height="64" fill="#9C4E31"/><rect x="32" width="14" height="64" fill="#D08A62"/><rect x="46" width="14" height="64" fill="#9C4E31"/><g fill="none" stroke="#F4EFE6" stroke-width="1.1" opacity=".6"><path d="M4 22 L18 24 L32 22 L46 24 L60 22"/><path d="M4 42 L18 44 L32 42 L46 44 L60 42"/></g></g></svg><span>Terrafold</span></div>
       <div class="seg plan" id="plan" title="Preview what each plan includes"><button data-v="lite">Lite</button><button data-v="pro">Pro</button></div>
       <button class="icon-btn ed-close" id="edClose" aria-label="Close editor">✕</button>
     </div>
+    <div class="trial-bar" id="trialBar" hidden><p><b>Previewing Pro.</b> Your embed stays on Lite until you upgrade.</p><div><button class="btn cta-sm" id="trialUpgrade">Upgrade to Pro</button><button class="link" id="trialEnd">End preview</button></div></div>
     <div class="tabs" role="tablist">
       <button role="tab" class="tab is-on" data-tab="places" aria-selected="true">Locations</button>
       <button role="tab" class="tab" data-tab="style" aria-selected="false">Style</button>
@@ -107,6 +109,7 @@
     <div class="stage" id="stage" data-device="fit">
       <div class="gl" id="gl"></div>
       <div class="mk-layer" id="markers"></div>
+      <div class="trial-pill" id="trialPill" hidden>Pro preview</div>
       <header class="title" id="titleBox"><h1 id="tTitle"></h1><p id="tSub"></p></header>
       <div class="loading" id="loading"><span></span>Loading Earth imagery</div>
       <div class="ctrls">

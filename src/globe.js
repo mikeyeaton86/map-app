@@ -482,11 +482,18 @@ export class Globe {
 
   /** Keep the globe centred in the space left by an open panel (px on the right / bottom). */
   setInset(x, y) { this.insetTarget = { x, y }; }
+  /** Mobile editor sheet: keep the whole globe in the space above it, scaled to fit, so edits show live. */
+  setEditorInset(y) { this.editorInset = y; }
   applyInset() {
-    const t = this.insetTarget || { x: 0, y: 0 }, c = (this.inset ||= { x: 0, y: 0 });
-    c.x += (t.x - c.x) * 0.1; c.y += (t.y - c.y) * 0.1;
+    const card = this.insetTarget || { x: 0, y: 0 }, ed = this.editorInset || 0;
+    const t = { x: card.x, y: Math.max(card.y, ed) }, c = (this.inset ||= { x: 0, y: 0, z: 1 });
+    c.x += (t.x - c.x) * 0.14; c.y += (t.y - c.y) * 0.14;
+    // Only the editor sheet shrinks the globe; a location card just shifts it.
+    const tz = ed > 0 ? Math.min(1, Math.max(0.4, ((this.h - ed) / this.h) * 0.92)) : 1;
+    c.z += (tz - c.z) * 0.14;
     const cam = this.camera;
-    if (Math.abs(c.x) < 0.5 && Math.abs(c.y) < 0.5) { if (cam.view) { cam.aspect = this.w / this.h; cam.clearViewOffset(); } return; }
+    if (Math.abs(c.z - 1) > 0.002) cam.zoom = c.z; else cam.zoom = c.z = 1;
+    if (Math.abs(c.x) < 0.5 && Math.abs(c.y) < 0.5) { if (cam.view) { cam.aspect = this.w / this.h; cam.clearViewOffset(); } else cam.updateProjectionMatrix(); return; }
     cam.aspect = (this.w + c.x) / (this.h + c.y);
     cam.setViewOffset(this.w + c.x, this.h + c.y, c.x, c.y, this.w, this.h);
   }

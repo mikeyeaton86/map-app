@@ -28,6 +28,7 @@ button { cursor: pointer; }
 /* ---------- Editor ---------- */
 .editor { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; z-index: 5; backdrop-filter: blur(16px); }
 .ed-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; }
+.sheet-grip { display: none; }
 .brand { display: flex; align-items: center; gap: 9px; font: 400 25px/1 Fraunces, Georgia, serif; letter-spacing: -.015em; color: var(--ink); }
 .tf-mark { width: 26px; height: 26px; flex: none; }
 .made-with { display: inline-flex; align-items: center; gap: 6px; }
@@ -270,7 +271,14 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 /* ---------- Editor on phones ---------- */
 @media (max-width: 820px) {
   .app { grid-template-columns: minmax(0, 1fr); }
-  .editor { position: fixed; inset: auto 0 0 0; height: 78dvh; border-radius: 18px 18px 0 0; border: 1px solid var(--line); transform: translateY(105%); transition: transform .35s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(0,0,0,.2); }
+  .editor { position: fixed; inset: auto 0 0 0; height: var(--sheet-h, 50dvh); border-radius: 18px 18px 0 0; border: 1px solid var(--line); transform: translateY(105%); transition: transform .35s cubic-bezier(.2,.8,.2,1), height .32s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(0,0,0,.2); }
+  .editor.is-dragging { transition: none; }
+  .sheet-grip { display: grid; place-items: center; height: 22px; flex: none; cursor: grab; touch-action: none; }
+  .sheet-grip i { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .ed-head { padding-top: 2px; touch-action: none; }
+  /* While editing, the map title and controls step aside so the globe has the room. */
+  .app.ed-open .title { opacity: 0 !important; }
+  .app.ed-open .ctrls, .app.ed-open .rail, .app.ed-open .edit-fab { opacity: 0; pointer-events: none; }
   .app.ed-open .editor { transform: none; }
   .icon-btn.ed-close { display: grid; }
   .app[data-mode="edit"] .edit-fab { display: inline-flex; }
@@ -377,3 +385,12 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .cp-sw button { aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); background: var(--c); padding: 0; cursor: pointer; }
 .cp-sw button:hover { transform: scale(1.12); }
 .cp-sv:focus-visible, .cp-hue:focus-visible { outline: 2px solid #A9573A; outline-offset: 2px; }
+
+/* Pro preview for Lite users */
+.trial-bar { margin: 4px 20px 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); display: grid; gap: 8px; font-size: 12.5px; }
+.trial-bar[hidden] { display: none; }
+.trial-bar p { margin: 0; color: var(--ink); }
+.trial-bar div { display: flex; align-items: center; gap: 12px; }
+.cta-sm { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 6px 12px; font-size: 12.5px; }
+.trial-pill { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; font: 600 10.5px/1 var(--sans, Inter); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); padding: 6px 10px; border-radius: 999px; pointer-events: none; }
+.trial-pill[hidden] { display: none; }

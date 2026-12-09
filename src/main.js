@@ -49,7 +49,9 @@ const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id)
 // business details (hours, phone, hotels, booking and review links) and unbranded embeds.
 const PRO_MARKERS = new Set(['sticker', 'model', 'live']);
 const LITE_MAX = 10;
-const isPro = () => S.plan !== 'lite';
+// Lite users can try any Pro feature: it shows in the editor, but the embed stays Lite until they upgrade.
+let trying = false;
+const isPro = () => S.plan !== 'lite' || trying;
 const styleFor = (l) => { const m = l.style || S.markerStyle; return !isPro() && PRO_MARKERS.has(m) ? 'tether' : m; };
 // Map-wide option: show each city's landmark instead of the location's own building.
 const shown = (l) => { const lm = S.landmarks && isPro() && !l.photo && CITY_LANDMARKS[l.city]; const out = lm ? { ...l, building: `lm:${lm[0]}` } : l; return isPro() ? out : { ...out, stars: '', price: '' }; };
@@ -77,7 +79,8 @@ function applyTheme() {
   app.toggleAttribute('data-card-custom', !!cc);
   if (cc) { const [R, G, B] = [1, 3, 5].map((i) => parseInt(cc.slice(i, i + 2), 16)); r.setProperty('--card-ink', (0.299 * R + 0.587 * G + 0.114 * B) / 255 < 0.55 ? '#F4EFE6' : '#16181B'); }
   app.dataset.plan = isPro() ? 'pro' : 'lite';
-  $('#madeWith').hidden = isPro();
+  $('#madeWith').hidden = S.plan !== 'lite';
+  $('#trialBar').hidden = $('#trialPill').hidden = !trying;
   document.body.style.background = p.bg[1];
   app.dataset.finish = S.finish;
   stage.dataset.bg = S.background;
@@ -224,7 +227,7 @@ $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').chec
 
 // ---------- Editor: locations ----------
 function addLocation(p) {
-  if (!isPro() && S.locations.length >= LITE_MAX) { toast(`Lite maps hold up to ${LITE_MAX} locations. Switch to Pro for unlimited.`); return; }
+  if (S.plan === 'lite' && S.locations.length >= LITE_MAX) { toast(`Lite maps hold up to ${LITE_MAX} locations. Switch to Pro for unlimited.`); return; }
   const l = { id: uid(), name: p.name, city: p.city || '', lat: p.lat, lon: p.lon, building: suggestFor(p.city), date: '', info: '', desc: '', cta: 'Learn more', url: '', style: null, glyph: '★' };
   S.locations.push(l); save(); renderScene(); renderList(l.id); select(l.id, true);
   updateEmbed();
@@ -454,14 +457,18 @@ choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button cl
 choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"${PRO_MARKERS.has(k) ? ' data-pro' : ''}><b>${m.name}${PRO_MARKERS.has(k) ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${m.note}</small></button>`);
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
-$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
+$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
 document.addEventListener('click', (e) => {
   if (isPro()) return;
   const t = e.target.closest('[data-pro], .pro-only');
   if (!t || !t.closest('#editor, #picker')) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  toast('That is a Pro feature. Switch the plan to Pro at the top of the editor to try it.');
+  // Start a Pro preview and let the click go through, so the feature appears straight away.
+  trying = true; surfaceKey = '';
+  applyTheme(); renderList($('.loc.is-open')?.dataset.id);
+  toast('Previewing Pro. Try anything; your embed stays on Lite until you upgrade.');
 }, true);
+$('#trialUpgrade').onclick = () => { trying = false; S.plan = 'pro'; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
+$('#trialEnd').onclick = () => { trying = false; surfaceKey = ''; syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
 function toast(msg) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 3200);
@@ -518,7 +525,7 @@ function syncControls() {
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
   on('#palettes', S.palette); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
-  on('#plan', isPro() ? 'pro' : 'lite'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
+  on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
@@ -561,6 +568,47 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
   $$('.tab').forEach((x) => { x.classList.toggle('is-on', x === t); x.setAttribute('aria-selected', x === t); });
   $$('.pane').forEach((p) => p.classList.toggle('is-on', p.dataset.pane === t.dataset.tab));
 }));
+// Mobile editor: a bottom sheet you can drag between three heights. The globe shrinks into the
+// space above it so every change is visible live.
+const mobile = matchMedia('(max-width: 820px)'), editor = $('#editor');
+const SNAPS = [0.34, 0.5, 0.88];
+let sheetFrac = 0.5;
+function syncSheet() {
+  const open = mobile.matches && app.classList.contains('ed-open');
+  editor.style.setProperty('--sheet-h', `${Math.round(sheetFrac * innerHeight)}px`);
+  globe.setEditorInset(open ? Math.min(sheetFrac, 0.62) * innerHeight : 0);
+}
+new MutationObserver(syncSheet).observe(app, { attributes: true, attributeFilter: ['class'] });
+mobile.addEventListener('change', syncSheet); addEventListener('resize', syncSheet);
+{
+  let y0 = 0, h0 = 0, lastY = 0, lastT = 0, v = 0, dragging = false;
+  const start = (e) => {
+    if (!mobile.matches || e.target.closest('button, select, input')) return;
+    dragging = true; y0 = lastY = e.clientY; lastT = e.timeStamp; h0 = sheetFrac * innerHeight; v = 0;
+    editor.classList.add('is-dragging'); e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => {
+    if (!dragging) return;
+    v = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
+    sheetFrac = Math.min(0.92, Math.max(0.22, (h0 - (e.clientY - y0)) / innerHeight));
+    syncSheet();
+  };
+  const end = () => {
+    if (!dragging) return; dragging = false; editor.classList.remove('is-dragging');
+    // Snap to the nearest height, nudged by a flick; a hard flick down closes the sheet.
+    const aim = sheetFrac - v * 0.25;
+    if (v > 1.2 && sheetFrac < 0.4) { app.classList.remove('ed-open'); sheetFrac = 0.5; syncSheet(); return; }
+    sheetFrac = SNAPS.reduce((a, b) => (Math.abs(b - aim) < Math.abs(a - aim) ? b : a));
+    syncSheet();
+  };
+  for (const el of [$('#sheetGrip'), $('.ed-head')]) {
+    el.addEventListener('pointerdown', start); el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  $('#sheetGrip').addEventListener('keydown', (e) => {
+    const i = SNAPS.indexOf(sheetFrac); if (e.key === 'ArrowUp' && i < 2) { sheetFrac = SNAPS[i + 1]; syncSheet(); } if (e.key === 'ArrowDown' && i > 0) { sheetFrac = SNAPS[i - 1]; syncSheet(); }
+  });
+}
 $('#editFab').onclick = () => app.classList.add('ed-open');
 $('#edClose').onclick = () => app.classList.remove('ed-open');
 function applyMode() {
