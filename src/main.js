@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -74,10 +74,18 @@ onModelReady((key) => {
 globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
 // Colours and fonts are open on every plan: any design style, plus the customer's own overrides.
 // Fonts are open on every plan; the colour engine (earth, water, backdrop, accent) is Pro.
+const MODE = {
+  dark: { bg: '#1D1F24', bg2: '#0B0C0F', ink: '#F2EFE9', card: '#202329' },
+  light: { bg: '#F6F2EA', bg2: '#E3DBCD', ink: '#1F2420', card: '#FFFFFF' },
+};
 const pal = () => {
   const c = S.custom || {}, own = isPro() ? { ...(S.accent ? { accent: S.accent } : {}), ...c } : { display: c.display, body: c.body };
   for (const k of Object.keys(own)) if (own[k] === undefined) delete own[k];
-  return customise(STYLE_MAP[S.palette] || STYLE_MAP.terrafold, own);
+  const base = STYLE_MAP[S.palette] || STYLE_MAP.terrafold;
+  // Light / Dark mode (free on every plan): only steps in when the look is the other way round,
+  // and the customer's own backdrop colours still win.
+  const m = S.mode && (S.mode === 'dark') !== !!base.dark ? MODE[S.mode] : null;
+  return customise(base, m ? { ...m, ...own } : own);
 };
 const surface = () => (!GLOBES[S.globe] ? 'relief' : !isPro() && GLOBES[S.globe].pro ? 'satellite' : S.globe);
 
@@ -459,9 +467,12 @@ function choiceGroup(el, entries, key, render) {
   el.innerHTML = entries.map(([k, v]) => render(k, v)).join('');
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; set(key, b.dataset.v); });
 }
+// Each globe style brings a matching set of colours and type; everything stays editable after.
+const GLOBE_LOOK = { satellite: 'terrafold', relief: 'nordic', atlas: 'vintage', engraved: 'terrafold', dots: 'noir', gradient: 'aurora', watercolour: 'aquarelle', foil: 'gilded' };
 function set(path, v) {
   const [a, b] = path.split('.');
   if (b) S[a][b] = v; else S[a] = v;
+  if (path === 'globe' && GLOBE_LOOK[v] && STYLE_MAP[GLOBE_LOOK[v]]) { S.palette = GLOBE_LOOK[v]; surfaceKey = ''; }
   // Picking a map-wide marker style restyles every location, including ones given their own style.
   if (path === 'markerStyle') S.locations.forEach((l) => { l.style = null; });
   save(); syncControls(); renderScene(); updateEmbed();
@@ -549,29 +560,10 @@ function applyColours() {
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
 }
+$('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.mode = b.dataset.v; surfaceKey = ''; save(); syncControls(); renderScene(); syncCustom(true); updateEmbed(); });
 $('#water').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.water = b.dataset.v; save(); syncControls(); applyColours(); updateEmbed(); });
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
 const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
-// Pad mapping: across = hue (with a neutral strip at the right end), down = light pastel to deep shade.
-const GREY = 0.9;
-function padColour(x, y) {
-  const l = 0.93 - y * 0.86;
-  if (x > GREY) return hsl2hex(0, 0, l);
-  const s = 0.28 + 0.5 * (1 - Math.abs(y - 0.48) * 1.6);
-  return hsl2hex((x / GREY) * 360, Math.max(0.12, Math.min(0.78, s)), l);
-}
-function padPos(hex) {
-  const { h, s, l } = hex2hsl(hex), y = Math.max(0, Math.min(1, (0.93 - l) / 0.86));
-  return { x: s < 0.08 ? (GREY + 1) / 2 : (h / 360) * GREY, y };
-}
-{
-  const cv = $('#cePad canvas'), g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height);
-  for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) {
-    const n = parseInt(padColour(i / (cv.width - 1), j / (cv.height - 1)).slice(1), 16), o = (j * cv.width + i) * 4;
-    img.data[o] = n >> 16; img.data[o + 1] = (n >> 8) & 255; img.data[o + 2] = n & 255; img.data[o + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-}
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 const shade = (hex, k) => { const { h, s, l } = hex2hsl(hex); return hsl2hex(h, s, Math.max(0, Math.min(1, l + k))); };
 function pickColour(hex, live) {
@@ -585,26 +577,41 @@ function pickColour(hex, live) {
   }
   setCustom(patch, live);
 }
-{
-  const pad = $('#cePad'), loupe = $('.ce-loupe', pad);
-  const at = (e) => { const r = pad.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), r }; };
-  const show = (e) => {
-    const { x, y } = at(e), hex = padColour(x, y);
-    loupe.style.left = `${x * 100}%`; loupe.style.top = `${y * 100}%`; loupe.style.background = hex;
-    pickColour(hex, true);
+// Spectrum sliders: hue, vividness and tone for the chosen element. The globe recolours live as you slide.
+const csIn = (k) => $(`#cSliders [data-k="${k}"] input`);
+let csAnim = 0;
+function csRead() { return hsl2hex(+csIn('h').value, +csIn('s').value / 100, +csIn('l').value / 100); }
+function csPaint(h, sv, l) {
+  // Each track previews what that slider does from the current colour; the thumb wears the colour itself.
+  const box = $('#cSliders'), hex = hsl2hex(h, sv, l);
+  box.style.setProperty('--c', hex);
+  box.style.setProperty('--hue-track', `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map((x) => hsl2hex(x, Math.max(sv, 0.35), Math.min(0.72, Math.max(0.38, l)))).join(',')})`);
+  box.style.setProperty('--sat-track', `linear-gradient(90deg, ${hsl2hex(h, 0, l)}, ${hsl2hex(h, 1, Math.min(0.75, Math.max(0.3, l)))})`);
+  box.style.setProperty('--tone-track', `linear-gradient(90deg, ${hsl2hex(h, sv, 0.05)}, ${hsl2hex(h, sv, 0.5)}, ${hsl2hex(h, sv, 0.96)})`);
+}
+for (const k of ['h', 's', 'l']) {
+  const el = csIn(k);
+  el.addEventListener('pointerdown', () => { if (!isPro()) startTrial(); cancelAnimationFrame(csAnim); $('#cSliders').classList.add('is-sliding'); });
+  el.addEventListener('input', () => { csPaint(+csIn('h').value, +csIn('s').value / 100, +csIn('l').value / 100); pickColour(csRead(), true); });
+  el.addEventListener('change', () => { $('#cSliders').classList.remove('is-sliding'); save(); });
+}
+/** Glide the sliders to a colour (when switching between Earth, Water, Backdrop and Accent). */
+function csTo(hex, animate) {
+  const { h, s, l } = hex2hsl(hex), to = [h, s * 100, l * 100], from = ['h', 's', 'l'].map((k) => +csIn(k).value);
+  if (to[1] < 2) to[0] = from[0]; // greys keep the hue where it was
+  cancelAnimationFrame(csAnim);
+  const t0 = performance.now(), dur = animate ? 520 : 0;
+  const step = (now) => {
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - t, 3);
+    const v = from.map((f, i) => f + (to[i] - f) * e);
+    ['h', 's', 'l'].forEach((k, i) => { csIn(k).value = v[i]; });
+    csPaint(v[0], v[1] / 100, v[2] / 100);
+    if (t < 1) csAnim = requestAnimationFrame(step);
   };
-  pad.addEventListener('pointerdown', (e) => { if (!isPro()) startTrial(); pad.setPointerCapture(e.pointerId); pad.classList.add('is-active', e.pointerType === 'touch' ? 'is-touch' : 'is-mouse'); show(e); });
-  pad.addEventListener('pointermove', (e) => { if (pad.classList.contains('is-active')) show(e); });
-  const up = () => { pad.classList.remove('is-active', 'is-touch', 'is-mouse'); save(); };
-  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
-  pad.addEventListener('keydown', (e) => {
-    const k = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.04], ArrowDown: [0, 0.04] }[e.key]; if (!k) return;
-    e.preventDefault(); const p0 = padPos(currentTarget()); pickColour(padColour(Math.max(0, Math.min(1, p0.x + k[0])), Math.max(0, Math.min(1, p0.y + k[1]))), true);
-  });
+  step(performance.now());
 }
 const currentTarget = () => { const p = pal(); return { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent }[ceTarget]; };
-$('.ce-targets').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; ceTarget = b.dataset.t; syncCustom(); });
-$('#ceTones').addEventListener('click', (e) => { const b = e.target.closest('[data-hex]'); if (b) pickColour(b.dataset.hex); });
+$('.ce-targets').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; ceTarget = b.dataset.t; syncCustom(true); });
 const colourPicker = new ColorPicker();
 $('#ceExact').onclick = (e) => colourPicker.open(e.currentTarget, currentTarget(), (hex) => pickColour(hex, true));
 // Type: a handful of tasteful pairings instead of two font menus.
@@ -635,14 +642,11 @@ $('#flTarget').addEventListener('click', (e) => { const b = e.target.closest('[d
 $('#flCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; flCat = b.dataset.cat; renderFontLib(); });
 $('#flGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-font]'); if (!b) return; setCustom({ [flTarget]: b.dataset.font }); renderFontLib(); });
 $('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
-function syncCustom() {
+function syncCustom(animate = false) {
   const p = pal(), c = S.custom || {};
   const now = { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent };
   for (const b of $$('.ce-targets [data-t]')) { const k = b.dataset.t; b.classList.toggle('is-on', k === ceTarget); b.setAttribute('aria-selected', k === ceTarget); $('i', b).style.background = now[k]; }
-  const cur = now[ceTarget], pos = padPos(cur), mark = $('#cePad .ce-mark');
-  mark.style.left = `${pos.x * 100}%`; mark.style.top = `${pos.y * 100}%`; mark.style.background = cur;
-  const { h, s } = hex2hsl(cur);
-  $('#ceTones').innerHTML = [0.9, 0.8, 0.68, 0.56, 0.45, 0.34, 0.24, 0.14].map((l) => { const hx = hsl2hex(h, Math.max(s, 0.08) * (l > 0.8 ? 0.7 : 1), l); return `<button type="button" data-hex="${hx}" style="--c:${hx}" aria-label="${hx}"></button>`; }).join('');
+  if (!$('#cSliders').classList.contains('is-sliding')) csTo(now[ceTarget], animate);
   const fk = (css) => FONTS.find((f) => f.css === css)?.key;
   const d = c.display || fk(p.display), bd = c.body || fk(p.body);
   $$('#pairs [data-pair]').forEach((b) => { const pr = PAIRS[+b.dataset.pair]; b.classList.toggle('is-on', pr.d === d && pr.b === bd); });
@@ -658,7 +662,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
-  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); on('#water', S.water || 'light');
+  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); on('#water', S.water || 'light'); on('#mode', pal().dark ? 'dark' : 'light');
   { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);

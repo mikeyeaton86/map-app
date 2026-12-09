@@ -49,8 +49,10 @@
     </section>
 
     <section class="pane" data-pane="style">
-      <h3>Template</h3>
-      <div class="templates" id="palettes"></div>
+      <div class="templates" id="palettes" hidden></div>
+
+      <h3>Mode</h3>
+      <div class="seg mode-seg" id="mode"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
 
       <h3>Globe</h3>
       <div class="choices globes-row" id="globes"></div>
@@ -64,9 +66,12 @@
           <button type="button" role="tab" data-t="bg"><i></i><span>Backdrop</span></button>
           <button type="button" role="tab" data-t="accent"><i></i><span>Accent</span></button>
         </div>
-        <div class="ce-pad" id="cePad" aria-label="Swipe to choose a colour" role="slider" tabindex="0"><canvas width="360" height="180"></canvas><span class="ce-mark"></span><span class="ce-loupe"></span></div>
-        <div class="ce-tones" id="ceTones" aria-label="Tones"></div>
-        <div class="ce-foot"><button type="button" class="link" id="ceExact">Exact colour</button><button type="button" class="link" id="customReset">Reset to template</button></div>
+        <div class="cs" id="cSliders">
+          <div class="cs-row" data-k="h"><span>Hue</span><input type="range" min="0" max="360" step="1" aria-label="Hue"></div>
+          <div class="cs-row" data-k="s"><span>Vivid</span><input type="range" min="0" max="100" step="1" aria-label="Vividness"></div>
+          <div class="cs-row" data-k="l"><span>Tone</span><input type="range" min="4" max="96" step="1" aria-label="Tone"></div>
+        </div>
+        <div class="ce-foot"><button type="button" class="link" id="ceExact">Exact colour</button><button type="button" class="link" id="customReset">Reset colours</button></div>
       </div>
 
       <h3>Type</h3>
