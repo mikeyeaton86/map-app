@@ -31,10 +31,10 @@ export const MARKER_STYLES = {
 
 export const GLOBES = {
   satellite: { name: 'Satellite', note: 'True-colour Earth from NASA Blue Marble.' },
-  relief: { name: 'Plaster relief', note: 'Sculpted terrain in the palette colours.', pro: true },
+  relief: { name: 'Plaster relief', note: 'Sculpted terrain in the palette colours.' },
   atlas: { name: 'Atlas', note: 'Flat land, hairline coasts and a graticule.' },
-  engraved: { name: 'Engraved', note: 'Hatched seas and rippled coastlines, like a copperplate chart.', pro: true },
-  dots: { name: 'Dot matrix', note: 'Continents drawn in fine round dots.', pro: true },
+  engraved: { name: 'Engraved', note: 'Hatched seas and rippled coastlines, like a copperplate chart.' },
+  dots: { name: 'Dot matrix', note: 'Continents drawn in fine round dots.' },
 };
 
 export const FINISHES = { paper: 'Paper', frosted: 'Frosted glass', ink: 'Ink', tint: 'Accent gradient' };

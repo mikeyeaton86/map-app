@@ -65,7 +65,12 @@ onModelReady((key) => {
 // The title steps back when you zoom into the imagery.
 globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Math.min(1, Math.max(0, (d - 2.0) / 0.6)).toFixed(2); });
 // Colours and fonts are open on every plan: any design style, plus the customer's own overrides.
-const pal = () => customise(STYLE_MAP[S.palette] || STYLE_MAP.terrafold, { ...(S.accent ? { accent: S.accent } : {}), ...(S.custom || {}) });
+// Fonts are open on every plan; the colour engine (earth, water, backdrop, accent) is Pro.
+const pal = () => {
+  const c = S.custom || {}, own = isPro() ? { ...(S.accent ? { accent: S.accent } : {}), ...c } : { display: c.display, body: c.body };
+  for (const k of Object.keys(own)) if (own[k] === undefined) delete own[k];
+  return customise(STYLE_MAP[S.palette] || STYLE_MAP.terrafold, own);
+};
 const surface = () => (!isPro() && GLOBES[S.globe]?.pro ? 'satellite' : S.globe);
 
 function applyTheme() {
@@ -455,7 +460,7 @@ const TEMPLATES = [
   { key: 'midnight', name: 'Midnight', note: 'Navy night, moving photos', globe: 'satellite', markerStyle: 'live', finish: 'frosted' },
 ];
 $('#palettes').innerHTML = TEMPLATES.map((tp) => {
-  const st = STYLE_MAP[tp.key], pro = GLOBES[tp.globe]?.pro || PRO_MARKERS.has(tp.markerStyle);
+  const st = STYLE_MAP[tp.key], pro = false;
   return `<button class="tpl" data-v="${tp.key}"${pro ? ' data-pro' : ''} style="--tbg:${st.bg[0]};--tbg2:${st.bg[1]}">
     <span class="tpl-art"><img src="./tpl/${tp.key}.jpg" alt="" loading="lazy" onerror="this.remove()"></span><span class="tpl-txt"><b style="font-family:${st.display}">${tp.name}${pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${tp.note}</small></span></button>`;
 }).join('');
@@ -476,12 +481,15 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-pro], .pro-only');
   if (!t || !t.closest('#editor, #picker')) return;
   // Start a Pro preview and let the click go through, so the feature appears straight away.
+  startTrial();
+}, true);
+function startTrial() {
   trying = true; surfaceKey = '';
   applyTheme(); renderList($('.loc.is-open')?.dataset.id);
   toast('Previewing Pro. Try anything; your embed stays on Lite until you upgrade.');
-}, true);
+}
 $('#trialUpgrade').onclick = () => { trying = false; S.plan = 'pro'; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
-$('#trialEnd').onclick = () => { trying = false; surfaceKey = ''; syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
+$('#trialEnd').onclick = () => { trying = false; surfaceKey = ''; syncControls(); renderScene(); syncCustom(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
 function toast(msg) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 3200);
@@ -501,7 +509,8 @@ function setCustom(patch, live = false) {
 }
 function applyColours() {
   const p = pal(), c = S.custom || {};
-  globe.setColours({ land: p.land, sea: p.sea, tintLand: c.land ? 0.62 : 0, tintSea: c.sea ? 0.85 : 0 });
+  const on = isPro();
+  globe.setColours({ land: p.land, sea: p.sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
 }
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
 const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
@@ -546,7 +555,7 @@ function pickColour(hex, live) {
     loupe.style.left = `${x * 100}%`; loupe.style.top = `${y * 100}%`; loupe.style.background = hex;
     pickColour(hex, true);
   };
-  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); pad.classList.add('is-active', e.pointerType === 'touch' ? 'is-touch' : 'is-mouse'); show(e); });
+  pad.addEventListener('pointerdown', (e) => { if (!isPro()) startTrial(); pad.setPointerCapture(e.pointerId); pad.classList.add('is-active', e.pointerType === 'touch' ? 'is-touch' : 'is-mouse'); show(e); });
   pad.addEventListener('pointermove', (e) => { if (pad.classList.contains('is-active')) show(e); });
   const up = () => { pad.classList.remove('is-active', 'is-touch', 'is-mouse'); save(); };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
