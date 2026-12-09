@@ -51,6 +51,7 @@ const globe = new Globe($('#gl'), BASE);
 if (import.meta.env.DEV) window.__globe = globe;
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
+if (import.meta.env.DEV) window.__layer = layer;
 // ---------- Plans: Lite and Pro ----------
 // Pro unlocks the premium markers, surfaces, styles, flat map, landmarks, your own 3D models,
 // business details (hours, phone, hotels, booking and review links) and unbranded embeds.

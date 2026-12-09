@@ -629,7 +629,10 @@ if (uOn > 0.5) {
     for (const m of this.models) {
       const grow = THREE.MathUtils.clamp((now - m.born) / 700, 0, 1);
       const s = Math.max(1e-5, 0.0072 * (dist - R + 0.12) * this.modelSize * (grow < 1 ? ease(grow) : 1));
-      m.holder.scale.setScalar(s); m.base.scale.setScalar(s);
+      // fade: set by the marker layer when this building would overlap another building or label.
+      const fade = m.fade ?? 1, fs = Math.max(1e-5, s * (0.5 + 0.5 * fade));
+      m.holder.scale.setScalar(fs); m.base.scale.setScalar(fs);
+      m.holder.visible = m.base.visible = fade > 0.03;
       // On the flat map the camera looks straight down, so models stand up toward the viewer more.
       if (this.flat) up.copy(m.n).multiplyScalar(0.5).add(camUp).normalize();
       else up.copy(m.n).addScaledVector(camUp, 0.45).normalize();

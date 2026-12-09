@@ -1,6 +1,7 @@
 // DOM marker layer: tethered card, cut-out sticker, moving photo and glyph markers are
 // HTML so text stays crisp and video can play. Positions follow the globe every frame,
 // markers on the far side fade out, and crowded markers collapse to a dot.
+import * as THREE from 'three';
 import { llToVec, R } from './globe.js';
 import { photo, cutout, liveFrame } from './studio.js';
 
@@ -101,35 +102,75 @@ export class MarkerLayer {
     for (const ex of this.extra || []) if (ex.ctx.canvas.isConnected) liveFrame(ex.key, ex.ctx, t);
   }
 
+  /** A marker's real footprint, unscaled and relative to its pin, measured from the DOM. */
+  measure(it) {
+    const n = it.node, lay = this.el.getBoundingClientRect(), s = it._s || 1;
+    const ax = lay.left + (it._x || 0), ay = lay.top + (it._y || 0);
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const c of n.querySelectorAll(':scope > :not(.mk-thread, .mk-shadow, .mk-ripple, .mk-pointer), .mk-model-label span')) {
+      const q = c.getBoundingClientRect(); if (!q.width || !q.height) continue;
+      l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+    }
+    if (l === Infinity) return null;
+    return { l: (l - ax) / s, t: (t - ay) / s, r: (r - ax) / s, b: (b - ay) / s };
+  }
+
   update(now, dt = 1 / 60) {
     this.renderLive(now);
     const g = this.globe, o = this.tmp, placed = [];
     // Size cards from the zoom the user chose, not the momentary spin pull-back, so they don't pulse.
     const dist = !g.flat && g.spin && !g.flight ? g.spin.r : g.dist();
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
+    const models = new Map((g.models || []).map((m) => [m.id, m]));
+    if (models.size) g.scene.updateMatrixWorld();
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
-    // Selected first, then cards that are already showing, then front-most, so cards don't trade places.
-    list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || b.f - a.f);
+    // Selected first, then markers already open, then the map's own order: a fixed priority, so nothing
+    // trades places (or flickers) while the globe turns.
+    list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || a.it.i - b.it.i);
+    const hit = (bx) => placed.some((q) => bx.l < q.r && bx.r > q.l && bx.t < q.b && bx.b > q.t);
+    const box3 = this.box3 ||= new THREE.Box3(), cv = this.cv ||= new THREE.Vector3();
     list.forEach(({ it, x, y, f }) => {
       const vis = Math.min(1, Math.max(0, (f - 0.05) / 0.2));
-      const n = it.node;
-      if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } it.px = null; it.spd = 0; return; }
+      const n = it.node, m = it.style === 'model' ? models.get(it.loc.id) : null;
+      if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } if (m) m.fade = 0; return; }
       n.hidden = false;
-      // Declutter with hysteresis: a card must overlap clearly, for a moment, before it folds to a dot,
-      // and must be clearly free, for a moment, before it opens again. No flicker while you rotate.
-      const w = (it.style === 'glyph' ? 44 : it.style === 'model' ? 90 : 120) * zoom, h = (it.style === 'model' ? 24 : 130) * zoom;
+      const grow = Math.min(1, Math.max(0, (now - it.born) / 600)), sc = zoom * (0.6 + 0.4 * grow);
+      // Measure the real card once it has content (images load late), then re-check now and then.
+      if (!it.compact && grow >= 1 && (!it.bx || now - (it.mt || 0) > 4000)) { const bx = this.measure(it); if (bx) { if (it.style === 'tether') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
+      const bx = it.bx || { l: -60, r: 60, t: it.style === 'model' ? 8 : -130, b: it.style === 'model' ? 34 : 6 };
+      // Footprint on screen: the card or label, plus the 3D building when there is one.
+      const fp = { l: x + bx.l * zoom, r: x + bx.r * zoom, t: y + bx.t * zoom, b: y + bx.b * zoom };
+      if (m && m.holder.visible) {
+        box3.setFromObject(m.holder);
+        if (!box3.isEmpty()) {
+          const lo = box3.min, hi = box3.max;
+          for (let k = 0; k < 8; k++) {
+            cv.set(k & 1 ? hi.x : lo.x, k & 2 ? hi.y : lo.y, k & 4 ? hi.z : lo.z).project(g.camera);
+            const sx = (cv.x * 0.5 + 0.5) * g.w, sy = (-cv.y * 0.5 + 0.5) * g.h;
+            fp.l = Math.min(fp.l, sx); fp.r = Math.max(fp.r, sx); fp.t = Math.min(fp.t, sy); fp.b = Math.max(fp.b, sy);
+          }
+          // Remember the full-size footprint so a folded building can tell when it has room again.
+          const k = 1 / Math.max(0.5 + 0.5 * (m.fade ?? 1), 0.5);
+          const cx = (fp.l + fp.r) / 2, cy = fp.b, hw = (fp.r - fp.l) / 2 * k, hh = (fp.b - fp.t) * k;
+          it.fpFull = { l: cx - hw, r: cx + hw, t: cy - hh, b: cy };
+        }
+      }
+      const test = m && it.fpFull ? { l: Math.min(fp.l, it.fpFull.l), r: Math.max(fp.r, it.fpFull.r), t: Math.min(fp.t, it.fpFull.t), b: fp.b } : fp;
       const sel = it.loc.id === this.selectedId;
-      const pad = it.compact ? 14 : -12;
-      const box = { l: x - w / 2 - pad, r: x + w / 2 + pad, t: y - h - pad, b: y + pad };
-      const clash = !sel && placed.some((q) => box.l < q.r && box.r > q.l && box.t < q.b && box.b > q.t);
+      // Nothing may touch: keep a small gap, a wider one before a folded marker opens again,
+      // and wait a moment either way so markers don't flicker while the globe turns.
+      const gap = it.compact ? 12 : 4;
+      const clash = !sel && hit({ l: test.l - gap, r: test.r + gap, t: test.t - gap, b: test.b + gap });
       if (clash !== !!it.compact) {
         it.flipT = (it.flipT || 0) + dt;
-        if (it.flipT > (it.compact ? 0.35 : 0.18)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
+        if (it.flipT > (it.compact ? 0.35 : 0.12)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
       } else it.flipT = 0;
-      if (!it.compact) placed.push({ l: x - w / 2, r: x + w / 2, t: y - h, b: y });
-      const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
+      if (m) m.fade = (m.fade ?? 1) + ((it.compact ? 0 : 1) - (m.fade ?? 1)) * (1 - Math.exp(-dt * 10));
+      // Folded markers still claim their dot so open ones never cover a pin.
+      placed.push(it.compact ? { l: x - 6, r: x + 6, t: y - 6, b: y + 6 } : test);
       // Cards stay rigidly pinned to their place: no sway or lean, so they never wobble under a finger.
-      const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)})`;
+      it._x = x; it._y = y; it._s = sc;
+      const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
       if (it._tf !== tf) { n.style.transform = tf; it._tf = tf; }
       // Only touch the DOM when a value actually changes.
       const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 12) * 2 + (it.compact ? 0 : 1));
