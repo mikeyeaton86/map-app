@@ -27,7 +27,11 @@ export const MARKER_STYLES = {
   model: { name: 'Real-scale model', note: 'A 3D model of the building standing on the terrain, lit with the globe.' },
   live: { name: 'Moving photo', note: 'A looping clip inside a framed print, with a live tag.' },
   glyph: { name: 'Glyph or emoji', note: 'Any symbol or emoji, bobbing gently over a ripple.' },
+  text: { name: 'Text label', note: 'Clean type only: pick the lines (name, city, date, details) or write your own.' },
+  pin: { name: 'Pin only', note: 'Just the pulsing pin. The name appears on hover or tap.' },
 };
+
+export const LABEL_LINES = { name: 'Name', city: 'City', date: 'Date', info: 'Details' };
 
 export const GLOBES = {
   satellite: { name: 'Satellite', note: 'True-colour Earth from NASA Blue Marble.' },

@@ -18,7 +18,7 @@ export function mediaFor(loc) {
   };
 }
 
-function markup(loc, style) {
+function markup(loc, style, label = {}) {
   const m = mediaFor(loc);
   const dot = '<span class="mk-dot"></span>';
   const name = esc(loc.name);
@@ -34,6 +34,15 @@ function markup(loc, style) {
     case 'live':
       return `<div class="mk-body mk-live">${m.video ? `<video src="${esc(m.video)}" muted loop playsinline preload="metadata"></video>` : m.live ? '<canvas width="272" height="188"></canvas>' : `<img src="${esc(m.photo)}" alt="" class="kb">`}
         <span class="mk-tag"><i></i>Live</span><span class="mk-prog"><i></i></span></div><span class="mk-pointer"></span>${dot}`;
+    case 'text': {
+      // Own text wins (one line per row); otherwise the chosen fields, first one set large.
+      const own = (loc.label || '').split('\n').map((t) => t.trim()).filter(Boolean);
+      const rows = own.length ? own : (label.lines || ['name', 'city']).map((k) => loc[k]).filter(Boolean).map(String);
+      const html = rows.map((t, i) => (i ? `<small>${esc(t)}</small>` : `<b>${esc(t)}</b>`)).join('');
+      return `<div class="mk-wrap"><div class="mk-body mk-text look-${esc(label.look || 'card')}">${html || `<b>${name}</b>`}</div></div><span class="mk-stem"></span>${dot}`;
+    }
+    case 'pin':
+      return `${dot}<span class="mk-tip">${name}</span>`;
     case 'glyph':
       return `<div class="mk-body mk-glyph"><span>${esc(loc.glyph || '★')}</span></div><span class="mk-ripple"></span>${dot}`;
     default:
@@ -69,7 +78,7 @@ export class MarkerLayer {
       const node = document.createElement('button');
       node.className = `mk is-${style}`;
       node.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
-      node.innerHTML = markup(loc, style);
+      node.innerHTML = markup(loc, style, this.label);
       node.setAttribute('aria-label', `${loc.name}, ${loc.city || ''}`);
       node.addEventListener('click', () => this.onSelect(loc.id));
       this.el.appendChild(node);
@@ -109,7 +118,7 @@ export class MarkerLayer {
     const n = it.node, lay = this.el.getBoundingClientRect(), s = it._s || 1;
     const ax = lay.left + (it._x || 0), ay = lay.top + (it._y || 0);
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-    for (const c of n.querySelectorAll(':scope > :not(.mk-thread, .mk-shadow, .mk-ripple, .mk-pointer), .mk-model-label span')) {
+    for (const c of n.querySelectorAll(':scope > :not(.mk-thread, .mk-shadow, .mk-ripple, .mk-pointer, .mk-wrap, .mk-tip, .mk-stem), .mk-model-label span, .mk-wrap > *')) {
       const q = c.getBoundingClientRect(); if (!q.width || !q.height) continue;
       l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
     }
@@ -150,8 +159,8 @@ export class MarkerLayer {
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600)), sc = zoom * (0.6 + 0.4 * grow);
       // Measure the real card when the globe is still, at most one card per frame and three times each
       // (images load late). Measuring forces a layout, so it must never happen mid-spin.
-      if (!it.compact && grow >= 1 && !moving && (!it.bx || (it.mn < 3 && now - (it.mt || 0) > 1500)) && !this.measured) { this.measured = true; it.mn = (it.mn || 0) + 1; const bx = this.measure(it); if (bx) { if (it.style === 'tether') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
-      const bx = it.bx || { l: -60, r: 60, t: it.style === 'model' ? 8 : -130, b: it.style === 'model' ? 34 : 6 };
+      if (!it.compact && grow >= 1 && !moving && (!it.bx || (it.mn < 3 && now - (it.mt || 0) > 1500)) && !this.measured) { this.measured = true; it.mn = (it.mn || 0) + 1; const bx = this.measure(it); if (bx) { if (it.style === 'tether' || it.style === 'text') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
+      const bx = it.bx || (it.style === 'pin' ? { l: -8, r: 8, t: -8, b: 8 } : it.style === 'text' ? { l: -60, r: 60, t: -60, b: 6 } : { l: -60, r: 60, t: it.style === 'model' ? 8 : -130, b: it.style === 'model' ? 34 : 6 });
       // Footprint on screen: the card or label, plus the 3D building when there is one.
       const fp = { l: x + bx.l * zoom, r: x + bx.r * zoom, t: y + bx.t * zoom, b: y + bx.b * zoom };
       if (m && m.holder.visible) {

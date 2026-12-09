@@ -1,6 +1,6 @@
 import { Globe } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
-import { MARKER_STYLES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
+import { MARKER_STYLES, LABEL_LINES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
 import { thumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -116,6 +116,7 @@ function renderScene() {
   app.dataset.projection = proj;
   globe.setRoutes(S.locations, S.routes, pal().accent);
   globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
+  layer.label = S.label || DEFAULTS.label;
   layer.set(S.locations.map(shown), styleFor, selected);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
@@ -276,6 +277,7 @@ function renderList(openId) {
           <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave a day empty when closed, or all days empty to hide hours. Shown in local time.</small></div>
         <div class="field"><span>Building</span>${buildingButton(l)}</div>
         <label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label>
+        <label class="field"><span>Label text <small class="hint">(text markers; one line per row, blank uses the map's lines)</small></span><textarea data-k="label" rows="2" placeholder="${esc(l.name)}&#10;${esc(l.city || '')}">${esc(l.label || '')}</textarea></label>
         <div class="row2"><label class="field"><span>Glyph or emoji</span><input data-k="glyph" value="${esc(l.glyph)}" maxlength="4"></label>
           <label class="field"><span>Position</span><input data-k="pos" value="${l.lat.toFixed(4)}, ${l.lon.toFixed(4)}"></label></div>
         <div class="files">
@@ -486,6 +488,18 @@ $('#palettes').addEventListener('click', (e) => {
 });
 choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"><img src="./tpl/surface-${k}.png" alt="" loading="lazy" onerror="this.remove()"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
 choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"${PRO_MARKERS.has(k) ? ' data-pro' : ''}><b>${m.name}${PRO_MARKERS.has(k) ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${m.note}</small></button>`);
+// Text label options: which lines show, and the look.
+$('#labelLines').innerHTML = Object.entries(LABEL_LINES).map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('');
+$('#labelLines').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const cur = [...(S.label?.lines || DEFAULTS.label.lines)], k = b.dataset.v, i = cur.indexOf(k);
+  const next = i >= 0 ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : Object.keys(LABEL_LINES).filter((x) => x === k || cur.includes(x));
+  S.label = { ...(S.label || DEFAULTS.label), lines: next }; save(); syncControls(); renderScene(); updateEmbed();
+});
+$('#labelLook').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  S.label = { ...(S.label || DEFAULTS.label), look: b.dataset.v }; save(); syncControls(); renderScene(); updateEmbed();
+});
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
 $('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
@@ -614,6 +628,8 @@ function syncControls() {
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
   $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish);
+  { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
+    $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;

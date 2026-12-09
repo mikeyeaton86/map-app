@@ -545,3 +545,26 @@ details.more[open] summary::after { transform: rotate(45deg); }
 .mk-layer.is-drift .mk .mk-dot, .mk.is-compact .mk-dot { transform: scale(1.25); }
 .mk .mk-dot { transition: transform .5s cubic-bezier(.16,1,.3,1); }
 @media (prefers-reduced-motion: reduce) { .mk .mk-dot::before, .mk .mk-dot::after { animation: none; } }
+
+/* Text label marker: type only, centred over a fine stem. Uses the theme's fonts and card colour. */
+.mk-wrap { position: absolute; left: -160px; width: 320px; bottom: 16px; display: flex; justify-content: center; pointer-events: none !important; }
+.mk-text { pointer-events: auto; display: grid; gap: 3px; justify-items: center; text-align: center; max-width: 240px; padding: 8px 13px 9px; border-radius: 9px; background: var(--card); color: var(--ink); box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 8px 22px rgba(20,18,15,.18); }
+.mk-text b { font: 400 18px/1.1 var(--serif); letter-spacing: -.005em; }
+.mk-text small { font: 600 10px/1.25 var(--sans); letter-spacing: .08em; text-transform: uppercase; opacity: .68; }
+.mk-text.look-pill { display: flex; align-items: baseline; gap: 8px; border-radius: 999px; padding: 7px 15px; white-space: nowrap; }
+.mk-text.look-pill small + small::before { content: '· '; }
+.mk-text.look-plain { background: none; box-shadow: none; padding: 2px 4px; text-shadow: 0 0 2px var(--bg1), 0 0 8px var(--bg1), 0 0 16px var(--bg1); }
+.mk-stem { position: absolute; left: -.5px; top: -16px; width: 1px; height: 10px; background: var(--ink); opacity: .45; pointer-events: none !important; }
+.is-text:hover .mk-text, .is-text.is-selected .mk-text { transform: translateY(-4px); }
+/* Pin only: the name floats in on hover or when selected. */
+.mk-tip { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; white-space: nowrap; font: 400 15px/1 var(--serif); color: var(--ink); background: var(--card); padding: 6px 10px; border-radius: 999px; box-shadow: 0 6px 16px rgba(20,18,15,.18); opacity: 0; transform: translateY(4px); pointer-events: none !important; }
+.is-pin:hover .mk-tip, .is-pin.is-selected .mk-tip { opacity: 1; transform: none; }
+.is-pin { pointer-events: none; }
+.is-pin .mk-dot { pointer-events: auto; cursor: pointer; }
+.mk-text.mk-body { position: relative; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.chips button { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: 500 13px/1 var(--sans); cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.editor .chips button { border-color: rgba(255,255,255,.14); color: rgba(255,255,255,.72); }
+.chips button.is-on, .editor .chips button.is-on { background: #F07A42; border-color: #F07A42; color: #fff; }
+.mk-text.look-pill { max-width: none; }
+.is-text .mk-wrap { left: -220px; width: 440px; }
