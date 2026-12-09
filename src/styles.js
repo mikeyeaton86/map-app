@@ -22,6 +22,98 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import '@fontsource/dm-serif-display/latin-400.css';
 import '@fontsource/space-grotesk/latin-400.css';
 import '@fontsource/space-grotesk/latin-500.css';
+// The wider font library (only downloads when a font is actually shown).
+import '@fontsource/eb-garamond/latin-400';
+import '@fontsource/eb-garamond/latin-500';
+import '@fontsource/libre-baskerville/latin-400';
+import '@fontsource/lora/latin-400';
+import '@fontsource/lora/latin-500';
+import '@fontsource/crimson-pro/latin-400';
+import '@fontsource/crimson-pro/latin-500';
+import '@fontsource/spectral/latin-400';
+import '@fontsource/spectral/latin-500';
+import '@fontsource/newsreader/latin-400';
+import '@fontsource/newsreader/latin-500';
+import '@fontsource/literata/latin-400';
+import '@fontsource/literata/latin-500';
+import '@fontsource/gloock/latin-400';
+import '@fontsource/young-serif/latin-400';
+import '@fontsource/prata/latin-400';
+import '@fontsource/gilda-display/latin-400';
+import '@fontsource/italiana/latin-400';
+import '@fontsource/marcellus/latin-400';
+import '@fontsource/cinzel/latin-400';
+import '@fontsource/cinzel/latin-500';
+import '@fontsource/abril-fatface/latin-400';
+import '@fontsource/plus-jakarta-sans/latin-400';
+import '@fontsource/plus-jakarta-sans/latin-500';
+import '@fontsource/plus-jakarta-sans/latin-600';
+import '@fontsource/outfit/latin-400';
+import '@fontsource/outfit/latin-500';
+import '@fontsource/outfit/latin-600';
+import '@fontsource/sora/latin-400';
+import '@fontsource/sora/latin-500';
+import '@fontsource/sora/latin-600';
+import '@fontsource/urbanist/latin-400';
+import '@fontsource/urbanist/latin-500';
+import '@fontsource/urbanist/latin-600';
+import '@fontsource/work-sans/latin-400';
+import '@fontsource/work-sans/latin-500';
+import '@fontsource/work-sans/latin-600';
+import '@fontsource/figtree/latin-400';
+import '@fontsource/figtree/latin-500';
+import '@fontsource/figtree/latin-600';
+import '@fontsource/poppins/latin-400';
+import '@fontsource/poppins/latin-500';
+import '@fontsource/poppins/latin-600';
+import '@fontsource/montserrat/latin-400';
+import '@fontsource/montserrat/latin-500';
+import '@fontsource/montserrat/latin-600';
+import '@fontsource/raleway/latin-400';
+import '@fontsource/raleway/latin-500';
+import '@fontsource/raleway/latin-600';
+import '@fontsource/jost/latin-400';
+import '@fontsource/jost/latin-500';
+import '@fontsource/jost/latin-600';
+import '@fontsource/lexend/latin-400';
+import '@fontsource/lexend/latin-500';
+import '@fontsource/lexend/latin-600';
+import '@fontsource/albert-sans/latin-400';
+import '@fontsource/albert-sans/latin-500';
+import '@fontsource/albert-sans/latin-600';
+import '@fontsource/red-hat-display/latin-400';
+import '@fontsource/red-hat-display/latin-500';
+import '@fontsource/red-hat-display/latin-600';
+import '@fontsource/bricolage-grotesque/latin-400';
+import '@fontsource/bricolage-grotesque/latin-500';
+import '@fontsource/bricolage-grotesque/latin-600';
+import '@fontsource/familjen-grotesk/latin-400';
+import '@fontsource/familjen-grotesk/latin-500';
+import '@fontsource/familjen-grotesk/latin-600';
+import '@fontsource/unbounded/latin-400';
+import '@fontsource/unbounded/latin-500';
+import '@fontsource/bebas-neue/latin-400';
+import '@fontsource/anton/latin-400';
+import '@fontsource/oswald/latin-400';
+import '@fontsource/oswald/latin-500';
+import '@fontsource/big-shoulders-display/latin-500';
+import '@fontsource/big-shoulders-display/latin-600';
+import '@fontsource/archivo-black/latin-400';
+import '@fontsource/righteous/latin-400';
+import '@fontsource/great-vibes/latin-400';
+import '@fontsource/parisienne/latin-400';
+import '@fontsource/dancing-script/latin-400';
+import '@fontsource/dancing-script/latin-500';
+import '@fontsource/caveat/latin-400';
+import '@fontsource/caveat/latin-500';
+import '@fontsource/pacifico/latin-400';
+import '@fontsource/satisfy/latin-400';
+import '@fontsource/yellowtail/latin-400';
+import '@fontsource/jetbrains-mono/latin-400';
+import '@fontsource/jetbrains-mono/latin-500';
+import '@fontsource/space-mono/latin-400';
+import '@fontsource/dm-mono/latin-400';
+import '@fontsource/dm-mono/latin-500';
 
 const F = {
   instrument: "'Instrument Serif', 'Times New Roman', serif",
@@ -38,6 +130,53 @@ const F = {
   plex: "'IBM Plex Mono', ui-monospace, monospace",
   dmserif: "'DM Serif Display', Georgia, serif",
   grotesk: "'Space Grotesk', system-ui, sans-serif",
+  garamond: "'EB Garamond', Garamond, serif",
+  baskerville: "'Libre Baskerville', Baskerville, serif",
+  lora: "Lora, Georgia, serif",
+  crimson: "'Crimson Pro', Georgia, serif",
+  spectral: "Spectral, Georgia, serif",
+  newsreader: "Newsreader, Georgia, serif",
+  literata: "Literata, Georgia, serif",
+  gloock: "Gloock, Georgia, serif",
+  youngserif: "'Young Serif', Georgia, serif",
+  prata: "Prata, Georgia, serif",
+  gilda: "'Gilda Display', Didot, serif",
+  italiana: "Italiana, Didot, serif",
+  marcellus: "Marcellus, Georgia, serif",
+  cinzel: "Cinzel, 'Trajan Pro', serif",
+  abril: "'Abril Fatface', Didot, serif",
+  jakarta: "'Plus Jakarta Sans', system-ui, sans-serif",
+  outfit: "Outfit, system-ui, sans-serif",
+  sora: "Sora, system-ui, sans-serif",
+  urbanist: "Urbanist, system-ui, sans-serif",
+  worksans: "'Work Sans', system-ui, sans-serif",
+  figtree: "Figtree, system-ui, sans-serif",
+  poppins: "Poppins, system-ui, sans-serif",
+  montserrat: "Montserrat, system-ui, sans-serif",
+  raleway: "Raleway, system-ui, sans-serif",
+  jost: "Jost, Futura, system-ui, sans-serif",
+  lexend: "Lexend, system-ui, sans-serif",
+  albert: "'Albert Sans', system-ui, sans-serif",
+  redhat: "'Red Hat Display', system-ui, sans-serif",
+  bricolage: "'Bricolage Grotesque', system-ui, sans-serif",
+  familjen: "'Familjen Grotesk', system-ui, sans-serif",
+  unbounded: "Unbounded, system-ui, sans-serif",
+  bebas: "'Bebas Neue', Impact, sans-serif",
+  anton: "Anton, Impact, sans-serif",
+  oswald: "Oswald, 'Arial Narrow', sans-serif",
+  bigshoulders: "'Big Shoulders Display', Impact, sans-serif",
+  archivoblack: "'Archivo Black', Impact, sans-serif",
+  righteous: "Righteous, system-ui, sans-serif",
+  greatvibes: "'Great Vibes', cursive",
+  parisienne: "Parisienne, cursive",
+  dancing: "'Dancing Script', cursive",
+  caveat: "Caveat, cursive",
+  pacifico: "Pacifico, cursive",
+  satisfy: "Satisfy, cursive",
+  yellowtail: "Yellowtail, cursive",
+  jetbrains: "'JetBrains Mono', ui-monospace, monospace",
+  spacemono: "'Space Mono', ui-monospace, monospace",
+  dmmono: "'DM Mono', ui-monospace, monospace",
 };
 
 // Colour helpers to derive the full palette from a few key colours.
@@ -86,8 +225,10 @@ export const STYLES = [
 export const STYLE_MAP = Object.fromEntries(STYLES.map((s) => [s.key, s]));
 
 // Every font a customer can pick for headings or body text.
-const FONT_NAMES = { instrument: 'Instrument Serif', fraunces: 'Fraunces', bodoni: 'Bodoni Moda', playfair: 'Playfair Display', cormorant: 'Cormorant Garamond', caslon: 'Libre Caslon', dmserif: 'DM Serif Display', inter: 'Inter', dmsans: 'DM Sans', manrope: 'Manrope', archivo: 'Archivo', grotesk: 'Space Grotesk', syne: 'Syne', plex: 'IBM Plex Mono' };
-export const FONTS = Object.entries(FONT_NAMES).map(([key, name]) => ({ key, name, css: F[key] }));
+const FONT_NAMES = { instrument: 'Instrument Serif', fraunces: 'Fraunces', bodoni: 'Bodoni Moda', playfair: 'Playfair Display', cormorant: 'Cormorant Garamond', caslon: 'Libre Caslon', dmserif: 'DM Serif Display', inter: 'Inter', dmsans: 'DM Sans', manrope: 'Manrope', archivo: 'Archivo', grotesk: 'Space Grotesk', syne: 'Syne', plex: 'IBM Plex Mono', garamond: 'EB Garamond', baskerville: 'Libre Baskerville', lora: 'Lora', crimson: 'Crimson Pro', spectral: 'Spectral', newsreader: 'Newsreader', literata: 'Literata', gloock: 'Gloock', youngserif: 'Young Serif', prata: 'Prata', gilda: 'Gilda Display', italiana: 'Italiana', marcellus: 'Marcellus', cinzel: 'Cinzel', abril: 'Abril Fatface', jakarta: 'Plus Jakarta Sans', outfit: 'Outfit', sora: 'Sora', urbanist: 'Urbanist', worksans: 'Work Sans', figtree: 'Figtree', poppins: 'Poppins', montserrat: 'Montserrat', raleway: 'Raleway', jost: 'Jost', lexend: 'Lexend', albert: 'Albert Sans', redhat: 'Red Hat Display', bricolage: 'Bricolage Grotesque', familjen: 'Familjen Grotesk', unbounded: 'Unbounded', bebas: 'Bebas Neue', anton: 'Anton', oswald: 'Oswald', bigshoulders: 'Big Shoulders', archivoblack: 'Archivo Black', righteous: 'Righteous', greatvibes: 'Great Vibes', parisienne: 'Parisienne', dancing: 'Dancing Script', caveat: 'Caveat', pacifico: 'Pacifico', satisfy: 'Satisfy', yellowtail: 'Yellowtail', jetbrains: 'JetBrains Mono', spacemono: 'Space Mono', dmmono: 'DM Mono' };
+const FONT_CATS = { instrument: 'serif', fraunces: 'serif', bodoni: 'serif', playfair: 'serif', cormorant: 'serif', caslon: 'serif', dmserif: 'serif', inter: 'sans', dmsans: 'sans', manrope: 'sans', archivo: 'sans', grotesk: 'sans', syne: 'display', plex: 'mono', garamond: 'serif', baskerville: 'serif', lora: 'serif', crimson: 'serif', spectral: 'serif', newsreader: 'serif', literata: 'serif', gloock: 'serif', youngserif: 'serif', prata: 'serif', gilda: 'serif', italiana: 'serif', marcellus: 'serif', cinzel: 'serif', abril: 'display', jakarta: 'sans', outfit: 'sans', sora: 'sans', urbanist: 'sans', worksans: 'sans', figtree: 'sans', poppins: 'sans', montserrat: 'sans', raleway: 'sans', jost: 'sans', lexend: 'sans', albert: 'sans', redhat: 'sans', bricolage: 'sans', familjen: 'sans', unbounded: 'display', bebas: 'display', anton: 'display', oswald: 'display', bigshoulders: 'display', archivoblack: 'display', righteous: 'display', greatvibes: 'script', parisienne: 'script', dancing: 'script', caveat: 'script', pacifico: 'script', satisfy: 'script', yellowtail: 'script', jetbrains: 'mono', spacemono: 'mono', dmmono: 'mono' };
+export const FONTS = Object.entries(FONT_NAMES).map(([key, name]) => ({ key, name, css: F[key], cat: FONT_CATS[key] || 'sans' }));
+export const FONT_CAT_NAMES = { serif: 'Serif', sans: 'Sans', display: 'Display', script: 'Script', mono: 'Mono' };
 export const FONT_CSS = Object.fromEntries(FONTS.map((f) => [f.key, f.css]));
 
 /** A style with the customer's own colours and fonts laid over it. */

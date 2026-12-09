@@ -53,6 +53,7 @@ export class Spin {
 
   down(e) {
     if (!this.on || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    this.introT = null;
     this.begin();
     // Catch: grabbing a spinning globe stops it under the finger.
     this.tlon = this.lon; this.tlat = this.lat; this.vlon = this.vlat = 0; this.coasting = false;
@@ -126,8 +127,22 @@ export class Spin {
     this.tr = clamp(1 + (this.tr - 1) * f, MIN_R, MAX_R);
   }
 
+  /** Opening shot: a slow, eased glide from (lat0, lon0, r0) to (lat1, lon1, r1), radians. Any touch takes over. */
+  intro(from, to, dur = 2800) { this.introT = { from, to, t0: performance.now(), dur }; }
+
   update(dt, now) {
     const g = this.g, cam = g.camera;
+    if (this.introT) {
+      const it = this.introT, t = Math.min(1, (now - it.t0) / it.dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      let dl = it.to.lon - it.from.lon; dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+      this.lon = this.tlon = it.from.lon + dl * e; this.lat = this.tlat = it.from.lat + (it.to.lat - it.from.lat) * e;
+      this.r = this.tr = it.from.r + (it.to.r - it.from.r) * e;
+      if (t >= 1) { this.introT = null; g.idleSince = now; }
+      const cl = Math.cos(this.lat);
+      cam.position.set(this.r * cl * Math.sin(this.lon), this.r * Math.sin(this.lat), this.r * cl * Math.cos(this.lon));
+      cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); this.last.copy(cam.position);
+      return;
+    }
     // Something else moved the camera (a flight, framing, a projection switch): follow it.
     if (!this.last || cam.position.distanceToSquared(this.last) > 1e-10) this.sync(this.dragging || this.coasting);
     if (!this.dragging) {

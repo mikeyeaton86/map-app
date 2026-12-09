@@ -113,6 +113,9 @@ export class MarkerLayer {
     for (const ex of this.extra || []) if (ex.ctx.canvas.isConnected) liveFrame(ex.key, ex.ctx, t);
   }
 
+  /** Re-time the markers' entrance (used by the opening shot). */
+  rebirth(t0, gap = 140) { this.items.forEach((it, k) => { it.born = t0 + k * gap; }); }
+
   /** A marker's real footprint, unscaled and relative to its pin, measured from the DOM. */
   measure(it) {
     const n = it.node, lay = this.el.getBoundingClientRect(), s = it._s || 1;
@@ -156,10 +159,10 @@ export class MarkerLayer {
       const n = it.node, m = it.style === 'model' ? models.get(it.loc.id) : null;
       if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } if (m) m.fade = 0; return; }
       n.hidden = false;
-      const grow = Math.min(1, Math.max(0, (now - it.born) / 600)), sc = zoom * (0.6 + 0.4 * grow);
+      const g0 = Math.min(1, Math.max(0, (now - it.born) / 900)), grow = 1 - Math.pow(1 - g0, 3), sc = zoom * (0.82 + 0.18 * grow);
       // Measure the real card when the globe is still, at most one card per frame and three times each
       // (images load late). Measuring forces a layout, so it must never happen mid-spin.
-      if (!it.compact && grow >= 1 && !moving && (!it.bx || (it.mn < 3 && now - (it.mt || 0) > 1500)) && !this.measured) { this.measured = true; it.mn = (it.mn || 0) + 1; const bx = this.measure(it); if (bx) { if (it.style === 'tether' || it.style === 'text') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
+      if (!it.compact && g0 >= 1 && !moving && (!it.bx || (it.mn < 3 && now - (it.mt || 0) > 1500)) && !this.measured) { this.measured = true; it.mn = (it.mn || 0) + 1; const bx = this.measure(it); if (bx) { if (it.style === 'tether' || it.style === 'text') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
       const bx = it.bx || (it.style === 'pin' ? { l: -8, r: 8, t: -8, b: 8 } : it.style === 'text' ? { l: -60, r: 60, t: -60, b: 6 } : { l: -60, r: 60, t: it.style === 'model' ? 8 : -130, b: it.style === 'model' ? 34 : 6 });
       // Footprint on screen: the card or label, plus the 3D building when there is one.
       const fp = { l: x + bx.l * zoom, r: x + bx.r * zoom, t: y + bx.t * zoom, b: y + bx.b * zoom };

@@ -1,4 +1,4 @@
-import { Globe } from './globe.js';
+import { Globe, llToVec } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { MARKER_STYLES, LABEL_LINES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
@@ -6,7 +6,7 @@ import { thumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
 import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
-import { STYLES, STYLE_MAP, FONTS, customise } from './styles.js';
+import { STYLES, STYLE_MAP, FONTS, FONT_CAT_NAMES, customise } from './styles.js';
 import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
 
@@ -600,10 +600,29 @@ $('#ceExact').onclick = (e) => colourPicker.open(e.currentTarget, currentTarget(
 const PAIRS = [
   { name: 'Editorial', d: 'instrument', b: 'inter' }, { name: 'Warm', d: 'fraunces', b: 'dmsans' }, { name: 'Classic', d: 'cormorant', b: 'inter' },
   { name: 'Couture', d: 'bodoni', b: 'manrope' }, { name: 'Modern', d: 'archivo', b: 'archivo' }, { name: 'Technical', d: 'plex', b: 'plex' },
+  { name: 'Luxe', d: 'italiana', b: 'jost' }, { name: 'Gallery', d: 'gloock', b: 'albert' }, { name: 'Poster', d: 'bebas', b: 'outfit' },
+  { name: 'Bookish', d: 'garamond', b: 'worksans' }, { name: 'Studio', d: 'unbounded', b: 'figtree' }, { name: 'Newsroom', d: 'newsreader', b: 'dmmono' },
+  { name: 'Wedding', d: 'greatvibes', b: 'lora' }, { name: 'Roman', d: 'cinzel', b: 'raleway' }, { name: 'Friendly', d: 'youngserif', b: 'jakarta' },
 ];
 const FCSS = Object.fromEntries(FONTS.map((f) => [f.key, f.css]));
 $('#pairs').innerHTML = PAIRS.map((pr, i) => `<button type="button" data-pair="${i}"><em style="font-family:${FCSS[pr.d]}">Aa</em><span>${pr.name}</span></button>`).join('');
 $('#pairs').addEventListener('click', (e) => { const b = e.target.closest('[data-pair]'); if (!b) return; const pr = PAIRS[+b.dataset.pair]; setCustom({ display: pr.d, body: pr.b }); });
+// Font library: browse every font by category and set it for headings or body text.
+var flTarget = 'display', flCat = 'all';
+$('#flCats').innerHTML = [['all', 'All'], ...Object.entries(FONT_CAT_NAMES)].map(([k, n]) => `<button type="button" data-cat="${k}">${n}</button>`).join('');
+function renderFontLib() {
+  const p = pal(), c = S.custom || {}, fk = (css) => FONTS.find((f) => f.css === css)?.key;
+  const cur = { display: c.display || fk(p.display), body: c.body || fk(p.body) };
+  $('#flDisplayName').textContent = FONTS.find((f) => f.key === cur.display)?.name || '';
+  $('#flBodyName').textContent = FONTS.find((f) => f.key === cur.body)?.name || '';
+  $$('#flTarget [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === flTarget));
+  $$('#flCats [data-cat]').forEach((b) => b.classList.toggle('is-on', b.dataset.cat === flCat));
+  const list = FONTS.filter((f) => flCat === 'all' || f.cat === flCat);
+  $('#flGrid').innerHTML = list.map((f) => `<button type="button" data-font="${f.key}" class="${f.key === cur[flTarget] ? 'is-on' : ''}" style="font-family:${f.css.replace(/"/g, "'")}"><em>${flTarget === 'display' ? 'Aa' : 'Abc'}</em><span>${f.name}</span></button>`).join('');
+}
+$('#flTarget').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; flTarget = b.dataset.v; renderFontLib(); });
+$('#flCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; flCat = b.dataset.cat; renderFontLib(); });
+$('#flGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-font]'); if (!b) return; setCustom({ [flTarget]: b.dataset.font }); renderFontLib(); });
 $('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
 function syncCustom() {
   const p = pal(), c = S.custom || {};
@@ -616,6 +635,7 @@ function syncCustom() {
   const fk = (css) => FONTS.find((f) => f.css === css)?.key;
   const d = c.display || fk(p.display), bd = c.body || fk(p.body);
   $$('#pairs [data-pair]').forEach((b) => { const pr = PAIRS[+b.dataset.pair]; b.classList.toggle('is-on', pr.d === d && pr.b === bd); });
+  renderFontLib();
 }
 $('#markerSize').addEventListener('input', (e) => { S.markerSize = +e.target.value; save(); globe.modelSize = layer.size = S.markerSize; });
 $('#routeArc').addEventListener('input', (e) => { S.routes.arc = +e.target.value; save(); clearTimeout(e.target._t); e.target._t = setTimeout(() => { S.routes.animate = false; renderScene(); S.routes.animate = $('#routesAnimate').checked; }, 60); });
@@ -747,7 +767,24 @@ $$('.g-relief').forEach((n) => (n.style.background = 'radial-gradient(circle at 
 $$('.g-engraved').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 3px, rgba(90,70,40,.18) 3px 4px), radial-gradient(circle at 35% 30%, #efe3c8, #cdbf9c)'));
 $$('.g-dots').forEach((n) => (n.style.background = 'radial-gradient(circle, rgba(255,255,255,.75) 1.2px, transparent 1.6px) 0 0 / 6px 6px, radial-gradient(circle at 35% 30%, #2a3a55, #0f1d31)'));
 $$('.g-atlas').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), radial-gradient(circle at 35% 30%, #f3efe6, #d6cfc2)'));
-globe.ready.then(() => { $('#loading').classList.add('done'); frameAll(); });
+// Opening: get everything ready while the loader shows, then fade the globe in and glide slowly
+// to the map's places; markers drift in one by one once the camera is nearly there.
+globe.ready.then(async () => {
+  await globe.warm();
+  $('#loading').classList.add('done');
+  $('#gl').classList.add('is-in'); $('#markers').classList.add('is-in');
+  if (globe.flat || !S.locations.length) { frameAll(); return; }
+  let x = 0, y = 0, z = 0;
+  for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }
+  const lat = Math.max(-35, Math.min(45, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI)), lon = Math.atan2(y, x) * 180 / Math.PI;
+  const d = stage.clientWidth / stage.clientHeight < 0.8 ? 5.6 : 4.3;
+  const aim = (la, lo, r) => { const v = llToVec(la, lo); return { lat: Math.asin(v.y / v.length()), lon: Math.atan2(v.x, v.z), r }; };
+  const now = performance.now(), dur = 3200;
+  globe.spin.intro(aim(lat - 8, lon - 40, d + 1.6), aim(lat, lon, d), dur);
+  globe.idleSince = now + dur + 2000;
+  layer.rebirth(now + dur * 0.55);
+  for (const r of globe.routes) r.start = now + dur * 0.75;
+});
 
 // Load any 3D models this map uses.
 ensure(S.models);

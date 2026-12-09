@@ -552,6 +552,20 @@ if (uOn > 0.5) {
 
   onFrame(fn) { this.listeners.push(fn); }
 
+  /** Before the reveal: wait for the surface, upload textures and compile shaders, then let two
+   *  frames render, so the opening glide never stalls on first-use work. */
+  async warm() {
+    const t0 = performance.now();
+    while (!(this.surface === 'satellite' ? this.sphere.material.map : this.painted) && performance.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 50));
+    try {
+      this.scene.traverse((o) => { const m = o.material; if (!m) return; for (const mm of [].concat(m)) for (const k of ['map', 'bumpMap']) if (mm[k]) this.renderer.initTexture(mm[k]); });
+      if (this.rc?.uMask?.value) this.renderer.initTexture(this.rc.uMask.value);
+      await this.renderer.compileAsync?.(this.scene, this.camera);
+    } catch {}
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+    this.quietUntil = performance.now() + 3500; // the quality governor ignores the opening seconds
+  }
+
   /** Keep the globe centred in the space left by an open panel (px on the right / bottom). */
   setInset(x, y) { this.insetTarget = { x, y }; }
   /** Mobile editor sheet: keep the whole globe in the space above it, scaled to fit, so edits show live. */
@@ -574,7 +588,7 @@ if (uOn > 0.5) {
   /** Keep frames smooth: drop resolution (and motion blur) when frames run long, restore when calm. */
   govern(rawDt) {
     const q = this.q, moving = this.userActive || this.spin?.coasting || this.flight;
-    if (rawDt > 0.25 || document.hidden) return; // tab switches and stalls are not a signal
+    if (rawDt > 0.25 || document.hidden || performance.now() < (this.quietUntil || Infinity)) return; // stalls and the opening are not a signal
     q.ema += (rawDt - q.ema) * 0.08;
     q.slowFor = q.ema > 1 / 48 ? q.slowFor + rawDt : 0;
     q.fastFor = q.ema < 1 / 57 && !moving ? q.fastFor + rawDt : 0;
