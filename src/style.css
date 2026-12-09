@@ -712,12 +712,29 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 .logo-acts { display: grid; gap: 6px; }
 .logo-opts { display: grid; gap: 6px; }
 
-/* Hide / show the editor on desktop */
+/* Hide / show the editor on desktop: the whole menu folds into its own Terrafold mark,
+   and unfolds from it again (a circular clip centred on the mark, sized in JS). */
 @media (min-width: 821px) {
-  .app[data-mode="edit"] .editor { transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
-  .app[data-mode="edit"].ed-hidden .editor { transform: translateX(calc(-100% - 40px)); opacity: 0; pointer-events: none; }
-  .app[data-mode="edit"] .stage .title, .app[data-mode="edit"] .stage .credit, .app[data-mode="edit"] .stage > .brand-logo { transition: left .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
-  .app[data-mode="edit"] .stage .rail { transition: left .45s cubic-bezier(.2,.8,.2,1), max-width .45s; }
-  .icon-btn.ed-close { display: grid; font-size: 18px; }
-  .app[data-mode="edit"].ed-hidden .edit-fab { display: inline-flex; left: 20px; right: auto; top: auto; bottom: 24px; }
+  .app[data-mode="edit"] .editor { clip-path: circle(var(--cr, 150vmax) at var(--cx, 31px) var(--cy, 31px)); transition: clip-path .75s cubic-bezier(.16,1,.3,1); }
+  .app[data-mode="edit"].ed-hidden .editor { clip-path: circle(27px at var(--cx, 31px) var(--cy, 31px)); transition: clip-path .55s cubic-bezier(.7,0,.25,1); }
+  .app[data-mode="edit"].ed-hidden .editor:has(.brand:hover) { clip-path: circle(31px at var(--cx, 31px) var(--cy, 31px)); transition: clip-path .35s cubic-bezier(.3,1.6,.5,1); }
+  /* Everything but the mark fades as it folds, and comes back just after it unfolds. */
+  .app[data-mode="edit"] .editor > :not(.ed-head), .app[data-mode="edit"] .ed-head > :not(.brand), .app[data-mode="edit"] .editor .brand > span { transition: opacity .35s .12s; }
+  .app[data-mode="edit"].ed-hidden .editor > :not(.ed-head), .app[data-mode="edit"].ed-hidden .ed-head > :not(.brand), .app[data-mode="edit"].ed-hidden .editor .brand > span { opacity: 0; transition: opacity .2s; }
+  .app[data-mode="edit"] .editor .brand { cursor: pointer; }
+  .app[data-mode="edit"] .editor .brand .tf-mark { transition: transform .6s cubic-bezier(.3,1.5,.5,1); }
+  .app[data-mode="edit"].ed-hidden .editor .brand .tf-mark { transform: rotate(-90deg) scale(1.08); }
+  .app[data-mode="edit"].ed-hidden .editor .brand:hover .tf-mark { transform: rotate(-90deg) scale(1.22); }
+  /* A soft ring and breathing glow on the folded button, so it reads as something to press. */
+  .app[data-mode="edit"] .editor::after { content: ""; position: absolute; left: calc(var(--cx, 31px) - 26px); top: calc(var(--cy, 31px) - 26px); width: 52px; height: 52px; border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 0 0 18px rgba(240,122,66,.35); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .app[data-mode="edit"].ed-hidden .editor::after { opacity: 1; animation: edBreathe 3.2s ease-in-out infinite; }
+  @keyframes edBreathe { 50% { box-shadow: inset 0 0 0 1px rgba(255,255,255,.24), inset 0 0 22px rgba(240,122,66,.6); } }
+  .app[data-mode="edit"] .stage .title, .app[data-mode="edit"] .stage .credit, .app[data-mode="edit"] .stage > .brand-logo { transition: left .6s cubic-bezier(.16,1,.3,1), opacity .3s; }
+  .app[data-mode="edit"] .stage .rail { transition: left .6s cubic-bezier(.16,1,.3,1), max-width .6s; }
+  .app[data-mode="edit"].ed-hidden .stage[data-device="fit"] .title, .app[data-mode="edit"].ed-hidden .stage[data-device="fit"] > .brand-logo[data-pos="tl"] { left: 92px; }
+  /* The fold button: an arrow into the corner, which nudges toward it on hover. */
+  .icon-btn.ed-close { display: grid; place-items: center; }
+  .icon-btn.ed-close svg { width: 16px; height: 16px; transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+  .icon-btn.ed-close:hover svg { transform: translate(-2px, -2px) scale(1.08); }
 }

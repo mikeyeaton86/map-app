@@ -905,11 +905,30 @@ mobile.addEventListener('change', syncSheet); addEventListener('resize', syncShe
 // Mobile: the sheet opens and closes as before.
 const ED_KEY = 'terrafold-editor-hidden';
 function setEdHidden(h) { app.classList.toggle('ed-hidden', h); try { localStorage.setItem(ED_KEY, h ? '1' : ''); } catch {} syncEdBtn(); }
-function syncEdBtn() { const d = !mobile.matches; $('#edClose').textContent = d ? '‹' : '✕'; $('#edClose').setAttribute('aria-label', d ? 'Hide menu' : 'Close editor'); $('#edClose').title = d ? 'Hide menu' : ''; }
+const FOLD_ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 3.5h-8v8"/><path d="M3.5 3.5l7.5 7.5"/><path d="M16.5 9v7.5H9" opacity=".45"/></svg>';
+function syncEdBtn() {
+  const d = !mobile.matches, b = $('#edClose'), hidden = app.classList.contains('ed-hidden');
+  if (d) { if (!b.querySelector('svg')) b.innerHTML = FOLD_ICON; } else b.textContent = '✕';
+  b.setAttribute('aria-label', d ? 'Hide menu' : 'Close editor'); b.title = d ? 'Fold the menu away (\\)' : '';
+  const br = $('.editor .brand'); br.title = d ? (hidden ? 'Open the menu (\\)' : 'Fold the menu away (\\)') : '';
+  br.setAttribute('role', d ? 'button' : ''); br.tabIndex = d ? 0 : -1;
+  foldGeometry();
+}
+// Centre the fold on the Terrafold mark, and size the open circle to just cover the panel.
+function foldGeometry() {
+  const m = $('.editor .brand .tf-mark'), e = editor.getBoundingClientRect(); if (!m || !e.width) return;
+  const r = m.getBoundingClientRect(), cx = r.left + r.width / 2 - e.left, cy = r.top + r.height / 2 - e.top;
+  editor.style.setProperty('--cx', `${cx}px`); editor.style.setProperty('--cy', `${cy}px`);
+  editor.style.setProperty('--cr', `${Math.ceil(Math.hypot(Math.max(cx, e.width - cx), Math.max(cy, e.height - cy))) + 4}px`);
+}
+addEventListener('resize', foldGeometry);
 try { if (localStorage.getItem(ED_KEY)) app.classList.add('ed-hidden'); } catch {}
 syncEdBtn(); mobile.addEventListener('change', syncEdBtn);
 $('#editFab').onclick = () => { app.classList.add('ed-open'); setEdHidden(false); };
 $('#edClose').onclick = () => { if (mobile.matches) app.classList.remove('ed-open'); else setEdHidden(true); };
+$('.editor .brand').addEventListener('click', () => { if (!mobile.matches && app.dataset.mode === 'edit') setEdHidden(!app.classList.contains('ed-hidden')); });
+$('.editor .brand').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !mobile.matches) { e.preventDefault(); setEdHidden(!app.classList.contains('ed-hidden')); } });
+addEventListener('keydown', (e) => { if (e.key === '\\' && !mobile.matches && app.dataset.mode === 'edit' && !e.target.closest('input, textarea, select, [contenteditable]')) setEdHidden(!app.classList.contains('ed-hidden')); });
 function applyMode() {
   const embed = location.hash === '#embed' || new URLSearchParams(location.search).has('embed');
   app.dataset.mode = embed ? 'embed' : 'edit';
