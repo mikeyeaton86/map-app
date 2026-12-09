@@ -217,6 +217,13 @@ export class Globe {
     const g = c.getContext('2d');
     g.fillStyle = pal.sea; g.fillRect(0, 0, W, H);
     if (style === 'dots') return this.paintDots(c, g, W, H, pal, polys);
+    const fancy = style === 'neon' || style === 'gradient' || style === 'foil' || style === 'watercolour';
+    if (fancy && pal.sea2 && pal.sea2 !== pal.sea) {
+      // Deep at the poles, lighter toward the equator.
+      const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, pal.sea); sg.addColorStop(0.5, pal.sea2); sg.addColorStop(1, pal.sea);
+      g.fillStyle = sg; g.fillRect(0, 0, W, H);
+    }
+    if (style === 'watercolour') washes(g, W, H, pal.sea, 260, 0.06);
 
     // Land fill: hillshade (relief) or flat colour (atlas), clipped to the vector coastline.
     const shade = style === 'relief' ? await (this._shade ||= loadImage(`${this.base}tex/relief-${this.hiRes ? 8 : 4}k.jpg`)).catch(() => null) : null;
@@ -243,7 +250,15 @@ export class Globe {
       }
       g.save(); g.clip(path, 'evenodd');
     }
-    g.fillStyle = pal.land; g.fillRect(0, 0, W, H);
+    if (style === 'gradient' || style === 'foil') {
+      // Repeat the gradient across longitude so it meets itself at the date line.
+      const lg = g.createLinearGradient(0, 0, W, H * 0.6), bands = style === 'foil' ? 6 : 2;
+      for (let k = 0; k <= bands * 2; k++) lg.addColorStop(k / (bands * 2), k % 2 ? pal.land2 : pal.land);
+      g.fillStyle = lg;
+    } else g.fillStyle = pal.land;
+    g.fillRect(0, 0, W, H);
+    if (style === 'watercolour') { washes(g, W, H, pal.land2, 420, 0.1); washes(g, W, H, pal.land, 300, 0.12); }
+    if (style === 'foil' || style === 'watercolour') grain(g, W, H, style === 'foil' ? 0.22 : 0.12, style === 'foil' ? 'overlay' : 'multiply');
     if (style === 'engraved') {
       // Faint paper grain on land.
       const n = document.createElement('canvas'); n.width = n.height = 256; const ng = n.getContext('2d'); const id = ng.createImageData(256, 256);
@@ -258,7 +273,28 @@ export class Globe {
       if (!pal.dark) g.drawImage(shade, 0, 0, W, H); // second pass: deeper relief on pale palettes
       g.globalCompositeOperation = 'source-over';
     }
-    if (polys) {
+    if (polys && style === 'watercolour') {
+      // Pigment pools at the edge of a wash: a soft darker rim just inside the coast.
+      g.save(); g.clip(path, 'evenodd'); g.strokeStyle = pal.coast; g.globalAlpha = 0.18; g.lineWidth = (W / 8192) * 9; g.stroke(path);
+      g.globalAlpha = 0.25; g.lineWidth = (W / 8192) * 3; g.stroke(path); g.restore(); g.globalAlpha = 1;
+    }
+    if (polys && (style === 'neon' || style === 'gradient' || style === 'foil')) {
+      g.restore();
+      // Glow: thick soft strokes drawn small and scaled up (cheap blur), then a crisp bright line on top.
+      const k = 8, gc = document.createElement('canvas'); gc.width = W / k; gc.height = H / k;
+      const gg = gc.getContext('2d'); gg.scale(1 / k, 1 / k); gg.strokeStyle = pal.coast; gg.lineJoin = 'round';
+      const glow = style === 'neon' ? [[90, 0.10], [44, 0.18], [18, 0.35]] : style === 'gradient' ? [[40, 0.12], [16, 0.2]] : [[30, 0.12]];
+      for (const [lw, a] of glow) { gg.globalAlpha = a; gg.lineWidth = (W / 8192) * lw; gg.stroke(path); }
+      g.save(); g.globalCompositeOperation = 'lighter'; g.imageSmoothingQuality = 'high'; g.drawImage(gc, 0, 0, W, H); g.restore();
+      g.strokeStyle = pal.coast; g.lineJoin = 'round'; g.lineWidth = (W / 8192) * (style === 'neon' ? 1.8 : 1.2); g.globalAlpha = style === 'neon' ? 1 : 0.8;
+      g.stroke(path); g.globalAlpha = 1;
+      if (style === 'neon') {
+        g.strokeStyle = pal.coast; g.globalAlpha = 0.07; g.lineWidth = W / 4096;
+        for (let lon = -180; lon <= 180; lon += 15) { const x = ((lon + 180) / 360) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+        for (let lat = -75; lat <= 75; lat += 15) { const y = ((90 - lat) / 180) * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+        g.globalAlpha = 1;
+      }
+    } else if (polys) {
       g.restore();
       g.strokeStyle = pal.coast; g.lineJoin = 'round';
       g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : style === 'engraved' ? 2.2 : 1.1); g.globalAlpha = style === 'relief' ? 0.55 : 0.9;
@@ -269,6 +305,7 @@ export class Globe {
       for (let lon = -180; lon <= 180; lon += 15) { const x = ((lon + 180) / 360) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
       for (let lat = -75; lat <= 75; lat += 15) { const y = ((90 - lat) / 180) * H; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
     }
+    if (style === 'watercolour') grain(g, W, H, 0.1, 'multiply');
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     return t;
@@ -370,6 +407,7 @@ if (uOn > 0.5) {
     if (style === 'satellite') {
       this.painted = null; this.baked = null;
       m.map = this.dayTex; m.bumpMap = this.topoTex; m.bumpScale = 3; m.roughness = 0.9; m.toneMapped = true;
+      m.emissive.set('#000000'); m.emissiveMap = null;
       this.atmo.visible = !this.flat; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
     } else {
@@ -380,6 +418,9 @@ if (uOn > 0.5) {
       if (old === painted) return;
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
+      // Neon coasts glow on the night side too; foil and gradients get a little lift.
+      const em = style === 'neon' ? 0.7 : style === 'foil' ? 0.25 : style === 'gradient' && pal.dark ? 0.35 : 0;
+      m.emissive.set(em ? '#ffffff' : '#000000'); m.emissiveMap = em ? this.painted : null; m.emissiveIntensity = em || 1;
       this.atmo.visible = false;
       const flatLit = style !== 'relief';
       this.amb.intensity = flatLit ? 1.95 : 1.3; this.key.intensity = flatLit ? 1.15 : 1.9; this.fill.intensity = 0.15;
@@ -666,6 +707,26 @@ if (uOn > 0.5) {
     pc.copy(cp);
     if (!this.flat) this.blur.apply(this.camera, motion, dt, R);
   }
+}
+
+/** Soft pigment blooms: many faint radial blots of one colour (watercolour washes). */
+function washes(g, W, H, col, n, a) {
+  const [r, gr, b] = [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+  let seed = n * 7 + 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * W, y = rnd() * H, rad = (0.01 + rnd() * 0.05) * W, al = a * (0.4 + rnd());
+    const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+    const dk = rnd() < 0.5 ? 0.82 : 1.12, c = `${Math.min(255, r * dk) | 0},${Math.min(255, gr * dk) | 0},${Math.min(255, b * dk) | 0}`;
+    rg.addColorStop(0, `rgba(${c},${al})`); rg.addColorStop(0.7, `rgba(${c},${al * 0.6})`); rg.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+}
+/** Fine paper or foil grain laid over what is drawn. */
+function grain(g, W, H, a, op) {
+  const n = document.createElement('canvas'); n.width = n.height = 256; const ng = n.getContext('2d'); const id = ng.createImageData(256, 256);
+  for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 110; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+  ng.putImageData(id, 0, 0);
+  g.save(); g.globalAlpha = a; g.globalCompositeOperation = op; g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, W, H); g.restore();
 }
 
 function slerp(a, b, t) {

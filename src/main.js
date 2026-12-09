@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -86,6 +86,7 @@ function applyTheme() {
   r.setProperty('--bg1', p.bg[0]); r.setProperty('--bg2', p.bg[1]); r.setProperty('--ink', p.ink);
   r.setProperty('--muted', p.muted); r.setProperty('--line', p.line); r.setProperty('--panel', p.panel);
   r.setProperty('--card', p.card); r.setProperty('--accent', p.accent);
+  r.setProperty('--glow', p.glow || 'transparent');
   // Type pairing for everything on the map; the editor keeps its own fonts.
   stage.style.setProperty('--serif', p.display); stage.style.setProperty('--sans', p.body);
   const cc = S.custom?.card;
@@ -473,9 +474,15 @@ const TEMPLATES = [
   { key: 'vintage', name: 'Atlas', note: 'Old-world chart, dashed routes', globe: 'atlas', markerStyle: 'tether', finish: 'paper', route: 'dashed' },
   { key: 'noir', name: 'Noir', note: 'Gold dots on black', globe: 'dots', markerStyle: 'tether', finish: 'frosted' },
   { key: 'midnight', name: 'Midnight', note: 'Navy night, moving photos', globe: 'satellite', markerStyle: 'live', finish: 'frosted' },
+  { key: 'neonpulse', name: 'Neon Pulse', note: 'Electric cyan coasts on deep night', globe: 'neon', markerStyle: 'text', finish: 'frosted', pro: true },
+  { key: 'synthwave', name: 'Synthwave', note: 'Hot pink coastlines, violet sky', globe: 'neon', markerStyle: 'tether', finish: 'frosted', pro: true },
+  { key: 'aurora', name: 'Aurora', note: 'Northern-lights gradient land', globe: 'gradient', markerStyle: 'text', finish: 'frosted', pro: true },
+  { key: 'sunset', name: 'Sunset', note: 'Peach to gold, glowing coasts', globe: 'gradient', markerStyle: 'tether', finish: 'paper', pro: true },
+  { key: 'aquarelle', name: 'Aquarelle', note: 'Hand-washed watercolour Earth', globe: 'watercolour', markerStyle: 'sticker', finish: 'paper', pro: true },
+  { key: 'gilded', name: 'Gilded', note: 'Gold foil continents, lacquer sea', globe: 'foil', markerStyle: 'text', finish: 'ink', pro: true },
 ];
 $('#palettes').innerHTML = TEMPLATES.map((tp) => {
-  const st = STYLE_MAP[tp.key], pro = false;
+  const st = STYLE_MAP[tp.key], pro = !!tp.pro;
   return `<button class="tpl" data-v="${tp.key}"${pro ? ' data-pro' : ''} style="--tbg:${st.bg[0]};--tbg2:${st.bg[1]}">
     <span class="tpl-art"><img src="./tpl/${tp.key}.jpg" alt="" loading="lazy" onerror="this.remove()"></span><span class="tpl-txt"><b style="font-family:${st.display}">${tp.name}${pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${tp.note}</small></span></button>`;
 }).join('');
@@ -484,6 +491,7 @@ $('#palettes').addEventListener('click', (e) => {
   const tp = TEMPLATES.find((x) => x.key === b.dataset.v), st = STYLE_MAP[tp.key];
   S.palette = st.key; S.accent = null; S.custom = {};
   S.globe = tp.globe; S.markerStyle = tp.markerStyle; S.finish = tp.finish; S.routes.style = tp.route || 'solid';
+  S.water = tp.globe === 'satellite' ? (S.water || 'light') : 'light';
   surfaceKey = ''; save(); syncControls(); renderScene(); updateEmbed();
 });
 choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"><img src="./tpl/surface-${k}.png" alt="" loading="lazy" onerror="this.remove()"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
@@ -534,11 +542,16 @@ function setCustom(patch, live = false) {
   applyTheme(); applyColours(); syncCustom();
   clearTimeout(customT); customT = setTimeout(() => { save(); renderScene(); updateEmbed(); }, live ? 260 : 60);
 }
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 function applyColours() {
   const p = pal(), c = S.custom || {};
-  const on = isPro();
-  globe.setColours({ land: p.land, sea: p.sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
+  const on = isPro(), w = S.water || 'light';
+  // Water depth: satellite lifts its ocean less as it gets deeper; painted globes darken the sea live.
+  globe.rc.uLift.value = { light: 1, natural: 0.5, deep: 0 }[w] ?? 1;
+  const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
+  globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
 }
+$('#water').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.water = b.dataset.v; save(); syncControls(); applyColours(); updateEmbed(); });
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
 const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
 // Pad mapping: across = hue (with a neutral strip at the right end), down = light pastel to deep shade.
@@ -647,7 +660,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
-  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish);
+  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); on('#water', S.water || 'light');
   { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);

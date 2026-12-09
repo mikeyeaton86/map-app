@@ -154,7 +154,8 @@ export class Spin {
         if (Math.abs(this.vlon) < 0.012 && Math.abs(this.vlat) < 0.012) { this.vlon = this.vlat = 0; this.rest(now); }
       }
       if (Math.abs(this.tlat) > LAT_MAX) { this.tlat += (Math.sign(this.tlat) * LAT_MAX - this.tlat) * (1 - Math.exp(-dt * 9)); this.vlat = 0; }
-      if (g.autoRotate && !g.userActive && !g.reduced) {
+      // Zoomed in on an area: hold still so the place being looked at stays put. Idle spin is for the wide view.
+      if (g.autoRotate && !g.userActive && !g.reduced && this.tr > 3.1) {
         const ramp = smooth((now - g.idleSince - 2500) / 2200);
         if (ramp > 0) this.tlon += 0.035 * ramp * dt;
       }

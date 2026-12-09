@@ -185,9 +185,9 @@ const hex = (c) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).
 const mix = (a, b, t) => hex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t));
 const rgba = (h, a) => `rgba(${rgb(h).join(',')},${a})`;
 
-function palette({ name, bg, ink, accent, land, sea, dark = false, coast, card }) {
+function palette({ name, bg, ink, accent, land, sea, dark = false, coast, card, glow, land2, sea2 }) {
   return {
-    name, bg, ink, accent, land, sea, dark,
+    name, bg, ink, accent, land, sea, dark, glow: glow || null, land2: land2 || land, sea2: sea2 || sea,
     muted: mix(ink, bg[0], 0.45), line: rgba(ink, 0.12),
     panel: rgba(dark ? mix(bg[0], '#000000', 0.1) : mix(bg[0], '#ffffff', 0.4), 0.92),
     card: card || (dark ? mix(bg[0], '#ffffff', 0.05) : '#FFFFFF'),
@@ -220,6 +220,13 @@ export const STYLES = [
   S('olive', { name: 'Olive Grove', bg: ['#F0EEE3', '#DEDAC6'], ink: '#23251A', accent: '#6B7A3A', land: '#F4F1E4', sea: '#C4C6AE' }, 'cormorant', 'inter', { globe: 'relief', markerStyle: 'tether', finish: 'paper' }),
   S('champagne', { name: 'Champagne', bg: ['#F8F3EA', '#EADFCC'], ink: '#221D16', accent: '#B89B5E', land: '#FAF5EC', sea: '#DCCFB6' }, 'bodoni', 'manrope', { globe: 'relief', markerStyle: 'live', finish: 'paper' }),
   S('citrus', { name: 'Citrus Editorial', bg: ['#FCF8EC', '#F1E7C9'], ink: '#1E1A12', accent: '#E08A1E', land: '#FFFBF0', sea: '#E9DDB8' }, 'syne', 'dmsans', { globe: 'atlas', markerStyle: 'sticker', finish: 'paper' }),
+  // Pro showpieces: neon coasts, gradients and textures.
+  S('neonpulse', { name: 'Neon Pulse', bg: ['#140B2E', '#05040C'], ink: '#F3F0FF', accent: '#FF3DCB', land: '#141634', sea: '#070818', coast: '#3DF5FF', dark: true, card: '#15132A', glow: 'rgba(61,245,255,.22)' }, 'unbounded', 'outfit', { globe: 'neon', markerStyle: 'text', finish: 'frosted' }),
+  S('synthwave', { name: 'Synthwave', bg: ['#3A0F52', '#0E0420'], ink: '#FFF1FA', accent: '#FFB86B', land: '#24123F', sea: '#0E0624', coast: '#FF5FD2', dark: true, card: '#1C0D33', glow: 'rgba(255,95,210,.26)' }, 'bebas', 'jakarta', { globe: 'neon', markerStyle: 'tether', finish: 'frosted' }),
+  S('aurora', { name: 'Aurora', bg: ['#0C3A46', '#030F15'], ink: '#EFFFFB', accent: '#6BFFD8', land: '#2EE6A8', land2: '#7A5CFF', sea: '#04161E', sea2: '#0A2C3A', coast: '#B8FFF0', dark: true, card: '#0A2129', glow: 'rgba(107,255,216,.2)' }, 'sora', 'figtree', { globe: 'gradient', markerStyle: 'text', finish: 'frosted' }),
+  S('sunset', { name: 'Sunset', bg: ['#FFE9DA', '#F3B7A2'], ink: '#3A1724', accent: '#E2475B', land: '#FF7E5F', land2: '#FEC46B', sea: '#F7D4CC', sea2: '#EFA9A8', coast: '#FFFFFF', card: '#FFF8F3', glow: 'rgba(255,170,120,.35)' }, 'youngserif', 'jakarta', { globe: 'gradient', markerStyle: 'tether', finish: 'paper' }),
+  S('aquarelle', { name: 'Aquarelle', bg: ['#FAF6EE', '#ECE2CF'], ink: '#2F2A24', accent: '#C2694F', land: '#9DB89A', land2: '#D9C27E', sea: '#AFCADA', coast: '#6E8C86' }, 'cormorant', 'lora', { globe: 'watercolour', markerStyle: 'sticker', finish: 'paper' }),
+  S('gilded', { name: 'Gilded', bg: ['#1E2A47', '#070B16'], ink: '#F6EBD2', accent: '#E8C773', land: '#C9A24E', land2: '#F3DC93', sea: '#0D1730', sea2: '#16244A', coast: '#FFE9A8', dark: true, card: '#121B33', glow: 'rgba(232,199,115,.18)' }, 'italiana', 'jost', { globe: 'foil', markerStyle: 'text', finish: 'ink' }),
 ];
 
 export const STYLE_MAP = Object.fromEntries(STYLES.map((s) => [s.key, s]));
@@ -239,6 +246,7 @@ export function customise(base, c = {}) {
     bg: [c.bg || base.bg[0], c.bg2 || base.bg[1]], ink: c.ink || base.ink, accent: c.accent || base.accent,
     land: c.land || base.land, sea: c.sea || base.sea,
     coast: c.land || c.ink ? undefined : base.coast, card: c.card || (c.bg || c.ink ? undefined : base.card),
+    glow: base.glow, land2: c.land || base.land2, sea2: c.sea || base.sea2,
   });
   return { ...base, ...p, display: FONT_CSS[c.display] || base.display, body: FONT_CSS[c.body] || base.body,
     // Land and sea are left out of the key: the globe recolours them live without a repaint.
