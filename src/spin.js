@@ -60,6 +60,8 @@ export class Spin {
     try { this.el.setPointerCapture(e.pointerId); } catch {}
     this.dragging = true;
     this.prev = this.centre();
+    // Touch slop: a resting finger wobbles a few pixels; don't turn the globe until it really moves.
+    this.slop = this.ptrs.size === 1 ? { x: e.clientX, y: e.clientY, r: e.pointerType === 'mouse' ? 3 : 8 } : null;
     if (this.ptrs.size === 2) { this.pinch = { d: this.spread(), alt: this.tr - 1 }; }
     this.samples = [{ t: e.timeStamp, lon: this.tlon, lat: this.tlat }];
   }
@@ -67,7 +69,12 @@ export class Spin {
   move(e) {
     if (!this.dragging || !this.ptrs.has(e.pointerId)) return;
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const c = this.centre(), dx = c.x - this.prev.x, dy = c.y - this.prev.y;
+    const c = this.centre();
+    if (this.slop) {
+      if (Math.hypot(e.clientX - this.slop.x, e.clientY - this.slop.y) < this.slop.r) return;
+      this.slop = null; this.prev = c; // start from here so nothing jumps
+    }
+    const dx = c.x - this.prev.x, dy = c.y - this.prev.y;
     this.prev = c;
     // Radians per pixel at the front of the globe, so the grabbed point tracks the finger.
     const cam = this.g.camera, h = this.g.h || this.el.clientHeight || 800;

@@ -109,7 +109,7 @@ export class MarkerLayer {
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
     // Selected first, then cards that are already showing, then front-most, so cards don't trade places.
     list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || b.f - a.f);
-    const kv = 1 - Math.exp(-dt * 9), ks = 1 - Math.exp(-dt * 6);
+    const kv = 1 - Math.exp(-dt * 6), ks = 1 - Math.exp(-dt * 4);
     list.forEach(({ it, x, y, f }) => {
       const vis = Math.min(1, Math.max(0, (f - 0.05) / 0.2));
       const n = it.node;
@@ -131,7 +131,10 @@ export class MarkerLayer {
       // so uneven frame times on iPad don't make the cards shiver.
       if (it.px != null && dt > 0) it.spd += ((x - it.px) / dt - (it.spd || 0)) * kv;
       it.px = x;
-      const target = Math.max(-22, Math.min(22, -(it.spd || 0) * 0.03));
+      // Dead zone: slow drags and tiny finger wobbles leave the cards perfectly still; only a real
+      // spin makes them swing, and gently.
+      const sp = it.spd || 0, live = Math.sign(sp) * Math.max(0, Math.abs(sp) - 420);
+      const target = Math.max(-14, Math.min(14, -live * 0.012));
       it.sway += (target - it.sway) * ks;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
       // Swing the whole marker like a pendulum around its pin. Rotation runs on the GPU compositor,
