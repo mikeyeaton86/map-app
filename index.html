@@ -54,6 +54,22 @@
       <h3>Mode</h3>
       <div class="seg mode-seg" id="mode"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
 
+      <h3>Terrain</h3>
+      <div class="terrain-row" id="terrain">
+        <button data-v="flat"><span class="tr-thumb" style="--t:url(./tex/terrain-flat-4k.jpg)"></span><b>Flat</b></button>
+        <button data-v="relief"><span class="tr-thumb" style="--t:url(./tex/terrain-relief-4k.jpg)"></span><b>Landscape</b></button>
+        <button data-v="outline"><span class="tr-thumb" style="--t:url(./tex/terrain-outline-4k.jpg)"></span><b>Outline</b></button>
+      </div>
+
+      <h3>Background</h3>
+      <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button><button data-v="image">Image</button></div>
+      <div class="bg-image" id="bgImageRow" hidden>
+        <form id="bgUrlForm" class="bg-url"><input id="bgUrl" type="url" placeholder="Paste an image link (https://…)"><button class="btn ghost">Use</button></form>
+        <span class="btn ghost file">Upload a photo<input type="file" id="bgFile" accept="image/*"></span>
+        <p class="hint">An uploaded photo previews here. For your embed, paste a link, or pick Transparent to show your own page's background behind the globe.</p>
+      </div>
+      <p class="hint" id="bgClearHint" hidden>Transparent: the globe floats over whatever is behind it on your website, like your own photo or texture.</p>
+
       <div class="choices globes-row" id="globes" hidden></div>
       <div class="water-row" hidden><div class="seg" id="water"><button data-v="light">Light</button><button data-v="natural">Natural</button><button data-v="deep">Deep</button></div></div>
 
@@ -74,7 +90,7 @@
       </div>
 
       <h3>Type</h3>
-      <div class="pairs" id="pairs"></div>
+      <div class="pairs" id="pairs" hidden></div>
       <div class="font-lib" id="fontLib">
         <div class="fl-targets seg" id="flTarget"><button data-v="display">Headings <b id="flDisplayName"></b></button><button data-v="body">Body <b id="flBodyName"></b></button></div>
         <div class="chips fl-cats" id="flCats"></div>
@@ -108,7 +124,6 @@
         <label class="toggle"><input type="checkbox" id="routesAnimate"><span>Animate the route drawing on</span></label>
         <label class="field inline"><span>Arc height</span><input type="range" id="routeArc" min="0" max="1" step="0.05"></label>
         <h3>Scene</h3>
-        <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button></div>
         <label class="toggle"><input type="checkbox" id="showTitle"><span>Show title</span></label>
         <label class="toggle"><input type="checkbox" id="showRail"><span>Show location list</span></label>
         <label class="toggle"><input type="checkbox" id="autoRotate"><span>Slow spin when idle</span></label>

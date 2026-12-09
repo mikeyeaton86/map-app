@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -41,6 +41,7 @@ function load() {
   return fromPreset('tour');
 }
 let S = load();
+let bgUpload = ''; // uploaded background photo: preview only, never saved into the config
 let selected = null;
 let saveT;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, 250); };
@@ -48,7 +49,7 @@ const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { local
 // ---------- Stage ----------
 const app = $('#app'), stage = $('#stage');
 const globe = new Globe($('#gl'), BASE);
-if (import.meta.env.DEV) window.__globe = globe;
+if (import.meta.env.DEV) { window.__globe = globe; window.__basePal = () => customise(STYLE_MAP.nordic, {}); }
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
 if (import.meta.env.DEV) window.__layer = layer;
@@ -89,7 +90,7 @@ const pal = () => {
 };
 // One globe for everyone (Mikey, 2026-12-09): the sculpted Plaster globe. Lite styles it with Light/Dark,
 // Pro with the full colour sliders.
-const surface = () => 'relief';
+const surface = () => (['flat', 'relief', 'outline'].includes(S.terrain) ? S.terrain : 'relief');
 
 function applyTheme() {
   const p = pal(), r = app.style;
@@ -108,12 +109,21 @@ function applyTheme() {
   document.body.style.background = p.bg[1];
   app.dataset.finish = S.finish;
   stage.dataset.bg = S.background;
+  // Own background image (a link travels with the embed; an upload previews in this browser only).
+  const img = S.background === 'image' ? bgUpload || S.bgImage : '';
+  stage.style.setProperty('--bgimg', img ? `url("${img.replace(/"/g, '%22')}")` : 'none');
+  // Transparent in an embed: let the host page show through the whole iframe.
+  const see = app.dataset.mode === 'embed' && S.background === 'clear';
+  document.documentElement.style.background = see ? 'transparent' : '';
+  if (see) document.body.style.background = 'transparent';
+  $('#bgImageRow').hidden = S.background !== 'image'; $('#bgClearHint').hidden = S.background !== 'clear';
   $('meta[name=theme-color]')?.setAttribute('content', p.bg[1]);
 }
 
 let surfaceKey = '';
 async function renderGlobe() {
-  const sf = surface(), key = sf + pal().key;
+  // The Plaster globe is painted once; mode and colour changes recolour it live in the shader (no repaint).
+  const sf = surface(), key = sf;
   if (key !== surfaceKey) { surfaceKey = key; await globe.setSurface(sf, pal()); }
   applyColours();
   $('#credit').hidden = sf !== 'satellite';
@@ -474,7 +484,7 @@ const GLOBE_LOOK = { satellite: 'terrafold', relief: 'nordic', atlas: 'vintage',
 function set(path, v) {
   const [a, b] = path.split('.');
   if (b) S[a][b] = v; else S[a] = v;
-  if (path === 'globe' && GLOBE_LOOK[v] && STYLE_MAP[GLOBE_LOOK[v]]) { S.palette = GLOBE_LOOK[v]; surfaceKey = ''; }
+  if (path === 'globe' && GLOBE_LOOK[v] && STYLE_MAP[GLOBE_LOOK[v]]) { S.palette = GLOBE_LOOK[v]; }
   // Picking a map-wide marker style restyles every location, including ones given their own style.
   if (path === 'markerStyle') S.locations.forEach((l) => { l.style = null; });
   save(); syncControls(); renderScene(); updateEmbed();
@@ -503,7 +513,7 @@ $('#palettes').addEventListener('click', (e) => {
   S.palette = st.key; S.accent = null; S.custom = {};
   S.globe = tp.globe; S.markerStyle = tp.markerStyle; S.finish = tp.finish; S.routes.style = tp.route || 'solid';
   S.water = tp.globe === 'satellite' ? (S.water || 'light') : 'light';
-  surfaceKey = ''; save(); syncControls(); renderScene(); updateEmbed();
+  save(); syncControls(); renderScene(); updateEmbed();
 });
 choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"><img src="./tpl/surface-${k}.png" alt="" loading="lazy" onerror="this.remove()"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
 choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"${PRO_MARKERS.has(k) ? ' data-pro' : ''}><b>${m.name}${PRO_MARKERS.has(k) ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${m.note}</small></button>`);
@@ -521,7 +531,7 @@ $('#labelLook').addEventListener('click', (e) => {
 });
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
-$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
+$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
 document.addEventListener('click', (e) => {
   if (isPro()) return;
   const t = e.target.closest('[data-pro], .pro-only');
@@ -530,12 +540,12 @@ document.addEventListener('click', (e) => {
   startTrial();
 }, true);
 function startTrial() {
-  trying = true; surfaceKey = '';
+  trying = true;
   applyTheme(); renderList($('.loc.is-open')?.dataset.id);
   toast('Previewing Pro. Try anything; your embed stays on Lite until you upgrade.');
 }
-$('#trialUpgrade').onclick = () => { trying = false; S.plan = 'pro'; surfaceKey = ''; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
-$('#trialEnd').onclick = () => { trying = false; surfaceKey = ''; syncControls(); renderScene(); syncCustom(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
+$('#trialUpgrade').onclick = () => { trying = false; S.plan = 'pro'; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
+$('#trialEnd').onclick = () => { trying = false; syncControls(); renderScene(); syncCustom(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
 function toast(msg) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('is-on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('is-on'), 3200);
@@ -543,6 +553,16 @@ function toast(msg) {
 $('#bldMode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('landmarks', b.dataset.v === 'landmarks'); });
 $('#projection').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('projection', b.dataset.v); });
 $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('routes.style', b.dataset.v); });
+$('#terrain').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('terrain', b.dataset.v); });
+$('#bgUrlForm').addEventListener('submit', (e) => { e.preventDefault(); const u = $('#bgUrl').value.trim(); if (!/^https:\/\//.test(u)) { toast('Use an https:// image link.'); return; } bgUpload = ''; S.bgImage = u; set('background', 'image'); });
+$('#bgFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  // Downscale so a big photo stays light in memory.
+  const bmp = await createImageBitmap(f), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bgUpload = c.toDataURL('image/jpeg', 0.85);
+  set('background', 'image');
+});
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
 // Colour engine: pick what to colour (earth, water, backdrop, accent), then swipe across the
 // spectrum. The globe recolours live under your finger (shader uniforms, no repaint).
@@ -562,7 +582,7 @@ function applyColours() {
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
 }
-$('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.mode = b.dataset.v; surfaceKey = ''; save(); syncControls(); renderScene(); syncCustom(true); updateEmbed(); });
+$('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.mode = b.dataset.v; save(); syncControls(); renderScene(); syncCustom(true); updateEmbed(); });
 $('#water').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.water = b.dataset.v; save(); syncControls(); applyColours(); updateEmbed(); });
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
 const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
@@ -628,8 +648,8 @@ const FCSS = Object.fromEntries(FONTS.map((f) => [f.key, f.css]));
 $('#pairs').innerHTML = PAIRS.map((pr, i) => `<button type="button" data-pair="${i}"><em style="font-family:${FCSS[pr.d]}">Aa</em><span>${pr.name}</span></button>`).join('');
 $('#pairs').addEventListener('click', (e) => { const b = e.target.closest('[data-pair]'); if (!b) return; const pr = PAIRS[+b.dataset.pair]; setCustom({ display: pr.d, body: pr.b }); });
 // Font library: browse every font by category and set it for headings or body text.
-var flTarget = 'display', flCat = 'all';
-$('#flCats').innerHTML = [['all', 'All'], ...Object.entries(FONT_CAT_NAMES)].map(([k, n]) => `<button type="button" data-cat="${k}">${n}</button>`).join('');
+var flTarget = 'display', flCat = 'pairs';
+$('#flCats').innerHTML = [['pairs', 'Pairings'], ['all', 'All fonts'], ...Object.entries(FONT_CAT_NAMES)].map(([k, n]) => `<button type="button" data-cat="${k}">${n}</button>`).join('');
 function renderFontLib() {
   const p = pal(), c = S.custom || {}, fk = (css) => FONTS.find((f) => f.css === css)?.key;
   const cur = { display: c.display || fk(p.display), body: c.body || fk(p.body) };
@@ -637,12 +657,18 @@ function renderFontLib() {
   $('#flBodyName').textContent = FONTS.find((f) => f.key === cur.body)?.name || '';
   $$('#flTarget [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === flTarget));
   $$('#flCats [data-cat]').forEach((b) => b.classList.toggle('is-on', b.dataset.cat === flCat));
+  // One picker: "Pairings" sets headings and body together; any other shelf sets one font at a time.
+  $('#flTarget').hidden = flCat === 'pairs'; $('#flGrid').classList.toggle('is-pairs', flCat === 'pairs');
+  if (flCat === 'pairs') {
+    $('#flGrid').innerHTML = PAIRS.map((pr, i) => { const df = FONTS.find((f) => f.key === pr.d), bf = FONTS.find((f) => f.key === pr.b); return `<button type="button" data-pair="${i}" class="${pr.d === cur.display && pr.b === cur.body ? 'is-on' : ''}"><em style="font-family:${(df?.css || '').replace(/"/g, "'")}">Aa</em><span>${pr.name}</span><small style="font-family:${(bf?.css || '').replace(/"/g, "'")}">${df?.name || ''} + ${bf?.name || ''}</small></button>`; }).join('');
+    return;
+  }
   const list = FONTS.filter((f) => flCat === 'all' || f.cat === flCat);
   $('#flGrid').innerHTML = list.map((f) => `<button type="button" data-font="${f.key}" class="${f.key === cur[flTarget] ? 'is-on' : ''}" style="font-family:${f.css.replace(/"/g, "'")}"><em>${flTarget === 'display' ? 'Aa' : 'Abc'}</em><span>${f.name}</span></button>`).join('');
 }
 $('#flTarget').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; flTarget = b.dataset.v; renderFontLib(); });
 $('#flCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; flCat = b.dataset.cat; renderFontLib(); });
-$('#flGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-font]'); if (!b) return; setCustom({ [flTarget]: b.dataset.font }); renderFontLib(); });
+$('#flGrid').addEventListener('click', (e) => { const pb = e.target.closest('[data-pair]'); if (pb) { const pr = PAIRS[+pb.dataset.pair]; setCustom({ display: pr.d, body: pr.b }); renderFontLib(); return; } const b = e.target.closest('[data-font]'); if (!b) return; setCustom({ [flTarget]: b.dataset.font }); renderFontLib(); });
 $('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
 function syncCustom(animate = false) {
   const p = pal(), c = S.custom || {};
@@ -667,7 +693,7 @@ function syncControls() {
   $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); on('#water', S.water || 'light'); on('#mode', pal().dark ? 'dark' : 'light');
   { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
-  on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
+  on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#terrain', surface()); on('#device', stage.dataset.device);
   syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
@@ -706,10 +732,18 @@ $('#pasteJson').onclick = () => {
 };
 
 // ---------- Tabs, mode, mobile drawer ----------
+// A pill that glides under the active tab.
+const tabsEl = $('.editor .tabs'), tabPill = tabsEl && Object.assign(document.createElement('span'), { className: 'tab-pill' });
+if (tabPill) tabsEl.prepend(tabPill);
+function moveTabPill() { const t = $('.tab.is-on'); if (!tabPill || !t || !t.offsetWidth) return; tabPill.style.setProperty('--x', `${t.offsetLeft}px`); tabPill.style.setProperty('--w', `${t.offsetWidth}px`); }
+new ResizeObserver(moveTabPill).observe(tabsEl || document.body);
 $$('.tab').forEach((t) => t.addEventListener('click', () => {
+  if (t.classList.contains('is-on')) return;
   $$('.tab').forEach((x) => { x.classList.toggle('is-on', x === t); x.setAttribute('aria-selected', x === t); });
   $$('.pane').forEach((p) => p.classList.toggle('is-on', p.dataset.pane === t.dataset.tab));
+  moveTabPill();
 }));
+requestAnimationFrame(moveTabPill);
 // Mobile editor: a bottom sheet you can drag between three heights. The globe shrinks into the
 // space above it so every change is visible live.
 const mobile = matchMedia('(max-width: 820px)'), editor = $('#editor');
@@ -789,9 +823,9 @@ $$('.g-atlas').forEach((n) => (n.style.background = 'repeating-linear-gradient(0
 // Failsafe: whatever goes wrong while loading (a texture, a slow device), the globe still appears.
 let revealed = false;
 const reveal = () => { if (revealed) return false; revealed = true; $('#loading').classList.add('done'); $('#gl').classList.add('is-in'); $('#markers').classList.add('is-in'); return true; };
-setTimeout(reveal, 12000);
+setTimeout(reveal, 6000);
 globe.ready.catch((e) => console.warn('globe textures', e)).then(async () => {
-  try { await Promise.race([globe.warm(), new Promise((r) => setTimeout(r, 6000))]); } catch (e) { console.warn('warm', e); }
+  try { await Promise.race([globe.warm(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { console.warn('warm', e); }
   if (!reveal()) return;
   if (globe.flat || !S.locations.length) { frameAll(); return; }
   let x = 0, y = 0, z = 0;

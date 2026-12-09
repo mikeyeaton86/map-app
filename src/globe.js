@@ -9,8 +9,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { feature } from 'topojson-client';
+import { feature, mesh } from 'topojson-client';
+const ONE = new THREE.Vector3(1, 1, 1);
+/** Styles shipped as pre-painted textures, and the palette they were painted in (Plaster). */
+export const BAKED = new Set(['relief', 'flat', 'outline']);
+const BAKE_PAL = { land: '#FFFFFF', sea: '#C9D7DF' };
 import landUrl from 'world-atlas/land-10m.json?url';
+import countriesUrl from 'world-atlas/countries-50m.json?url';
 import { makeModel } from './library/index.js';
 
 const DEG = Math.PI / 180;
@@ -80,7 +85,7 @@ export class Globe {
     // instantly (no repaint) while you swipe through the colour engine.
     this.rc = {
       uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 }, uLift: { value: 1 },
-      uLandD: { value: new THREE.Vector3() }, uSeaD: { value: new THREE.Vector3() },
+      uLandD: { value: new THREE.Vector3(1, 1, 1) }, uSeaD: { value: new THREE.Vector3(1, 1, 1) },
       uLandTo: { value: new THREE.Color() }, uSeaTo: { value: new THREE.Color() }, uLandAmt: { value: 0 }, uSeaAmt: { value: 0 },
     };
     this.sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 128), this.recolour(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })));
@@ -213,6 +218,14 @@ export class Globe {
     }));
   }
 
+  /** Country borders (Natural Earth 1:50m), as lines shared by two countries. */
+  borders() {
+    return (this._borders ||= fetch(countriesUrl).then((r) => r.json()).then((topo) => {
+      const m = mesh(topo, topo.objects.countries, (a, b) => a !== b);
+      return m.coordinates;
+    }));
+  }
+
   /** Paints an equirectangular texture for the relief and atlas styles in the given palette. */
   async paint(style, pal) {
     const polys = await this.landPolys().catch(() => null);
@@ -273,9 +286,9 @@ export class Globe {
     }
     if (shade) {
       // Hillshade baked offline from NASA 10K topography; 50% grey is flat, so soft-light keeps the palette colour.
-      g.globalCompositeOperation = pal.dark ? 'overlay' : 'soft-light';
-      g.imageSmoothingQuality = 'high'; g.drawImage(shade, 0, 0, W, H);
-      if (!pal.dark) g.drawImage(shade, 0, 0, W, H); // second pass: deeper relief on pale palettes
+      // Hard-light keeps 50% grey neutral and still shades a pure white plaster (soft-light can't darken white).
+      g.globalCompositeOperation = pal.dark ? 'overlay' : 'hard-light';
+      g.imageSmoothingQuality = 'high'; g.globalAlpha = pal.dark ? 1 : 0.65; g.drawImage(shade, 0, 0, W, H); g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
     }
     if (polys && style === 'watercolour') {
@@ -302,8 +315,19 @@ export class Globe {
     } else if (polys) {
       g.restore();
       g.strokeStyle = pal.coast; g.lineJoin = 'round';
-      g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : style === 'engraved' ? 2.2 : 1.1); g.globalAlpha = style === 'relief' ? 0.55 : 0.9;
+      g.lineWidth = (W / 8192) * (style === 'atlas' ? 1.6 : style === 'engraved' ? 2.2 : style === 'outline' ? 0.9 : 1.1);
+      g.globalAlpha = style === 'relief' ? 0.55 : style === 'flat' ? 0.35 : style === 'outline' ? 0.7 : 0.9;
       g.stroke(path); g.globalAlpha = 1;
+      if (style === 'outline') {
+        // Fine country borders, drawn at -360/0/+360 so lines crossing the date line stay whole.
+        const lines = await this.borders().catch(() => []), bp = new Path2D();
+        for (const line of lines) {
+          const pts = []; let off = 0, prev = line[0][0];
+          for (const [lon, lat] of line) { if (lon - prev > 180) off -= 360; else if (prev - lon > 180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+          for (const shift of [-360, 0, 360]) pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * W, y = ((90 - lat) / 180) * H; k ? bp.lineTo(x, y) : bp.moveTo(x, y); });
+        }
+        g.lineJoin = 'round'; g.lineWidth = (W / 8192) * 0.8; g.globalAlpha = 0.5; g.stroke(bp); g.globalAlpha = 1;
+      }
     }
     if (style === 'atlas') {
       g.strokeStyle = pal.grat; g.lineWidth = W / 4096;
@@ -367,7 +391,8 @@ if (uOn > 0.5) {
     vec3 c = mix(diffuseColor.rgb, uSeaTo * clamp(0.5 + l * 3.2, 0.0, 1.7), uSeaAmt * (1.0 - lm));
     diffuseColor.rgb = mix(c, uLandTo * clamp(0.3 + l * 2.6, 0.0, 1.9), uLandAmt * lm);
   } else {
-    diffuseColor.rgb = max(diffuseColor.rgb + mix(uSeaD, uLandD, lm), 0.0);
+    // Painted globes: scale each texel by target/baked so relief and lines keep their shading in any colour.
+    diffuseColor.rgb = max(diffuseColor.rgb * mix(uSeaD, uLandD, lm), 0.0);
   }
 }
 #endif`);
@@ -380,12 +405,12 @@ if (uOn > 0.5) {
     const rc = this.rc;
     if (!rc.uMask.value) { this._maskP ||= this.landMask(); rc.uMask.value = await this._maskP; }
     const b = this.baked || { land, sea }, lin = (h) => new THREE.Color(h);
-    const d = (to, from) => { const a = lin(to), f = lin(from); return new THREE.Vector3(a.r - f.r, a.g - f.g, a.b - f.b); };
+    const d = (to, from) => { const a = lin(to), f = lin(from), q = (x, y) => x / Math.max(y, 0.02); return new THREE.Vector3(q(a.r, f.r), q(a.g, f.g), q(a.b, f.b)); };
     rc.uLandD.value.copy(d(land, b.land)); rc.uSeaD.value.copy(d(sea, b.sea));
     rc.uLandTo.value.set(land); rc.uSeaTo.value.set(sea);
     rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
     rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
-    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.lengthSq() + rc.uSeaD.value.lengthSq() > 1e-7 ? 1 : 0);
+    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.distanceToSquared(ONE) + rc.uSeaD.value.distanceToSquared(ONE) > 1e-7 ? 1 : 0);
   }
 
   async landMask() {
@@ -416,11 +441,17 @@ if (uOn > 0.5) {
       this.atmo.visible = !this.flat; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
     } else {
-      let painted;
-      try { painted = await this.paint(style, pal); } catch (e) { console.warn('paint failed, using satellite', e); if (this.surfaceToken === token) return this.setSurface('satellite', pal); return; }
+      let painted, baked = { land: pal.land, sea: pal.sea };
+      // Terrain styles come pre-painted (tools/bake-terrain.cjs) in the Plaster palette and are
+      // recoloured live in the shader, so loading and Light/Dark never repaint 33M pixels.
+      if (BAKED.has(style)) {
+        const img = await loadImage(`${this.base}tex/terrain-${style}-${this.paintHi ? 8 : 4}k.jpg`).catch(() => null);
+        if (img) { painted = this.texFrom(img); baked = BAKE_PAL; }
+      }
+      if (!painted) try { painted = await this.paint(style, pal); } catch (e) { console.warn('paint failed, using satellite', e); if (this.surfaceToken === token) return this.setSurface('satellite', pal); return; }
       if (this.surfaceToken !== token) { painted.dispose(); return; }
       this.painted = painted;
-      this.baked = { land: pal.land, sea: pal.sea };
+      this.baked = baked;
       if (old === painted) return;
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
@@ -603,7 +634,7 @@ if (uOn > 0.5) {
    *  frames render, so the opening glide never stalls on first-use work. */
   async warm() {
     const t0 = performance.now();
-    while (!(this.surface === 'satellite' ? this.sphere.material.map : this.painted) && performance.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 50));
+    while (!(this.surface === 'satellite' ? this.sphere.material.map : this.painted) && performance.now() - t0 < 2500) await new Promise((r) => setTimeout(r, 50));
     try {
       this.scene.traverse((o) => { const m = o.material; if (!m) return; for (const mm of [].concat(m)) for (const k of ['map', 'bumpMap']) if (mm[k]) this.renderer.initTexture(mm[k]); });
       if (this.rc?.uMask?.value) this.renderer.initTexture(this.rc.uMask.value);
