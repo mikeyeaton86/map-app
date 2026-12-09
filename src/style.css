@@ -196,13 +196,15 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .mk-dot { position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0,0,0,.35); }
 .mk-body { position: absolute; transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, opacity .25s; }
 
-/* Card finishes, shared by the tethered card, moving photo and glyph */
+/* Card finishes: every marker that has a card (tethered card, moving photo, glyph, text label, pin label) */
 .mk-card, .mk-live, .mk-glyph { background: var(--card); box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 10px 26px rgba(20,18,15,.22); }
-[data-finish="paper"] :is(.mk-card, .mk-live, .mk-glyph) { background: #fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.35 0 0 0 0 0.3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); color: #16181B; }
-[data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph) { background: rgba(255,255,255,.5); backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4); border: 1px solid rgba(255,255,255,.7); color: #16181B; }
-[data-finish="ink"] :is(.mk-card, .mk-live, .mk-glyph) { background: #16181B; color: #F2EFE9; }
+[data-finish="paper"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: #FBF6EC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.3 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); color: #1E1C18; box-shadow: inset 0 0 0 1px rgba(120,100,70,.12), 0 1px 1px rgba(60,40,20,.08), 0 10px 22px rgba(60,40,20,.2); }
+[data-finish="card"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: #FFFFFF; color: #111316; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 2px 3px rgba(0,0,0,.08), 0 16px 32px rgba(15,20,30,.22); }
+[data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(150deg, rgba(255,255,255,.55), rgba(255,255,255,.18) 60%, rgba(255,255,255,.32)); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 26px rgba(20,30,40,.18); color: #101418; }
+[data-finish="ink"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: #16181B; color: #F2EFE9; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 12px 28px rgba(0,0,0,.4); }
 [data-finish="ink"] .mk-cap small { color: #A9A59E; }
-[data-finish="tint"] :is(.mk-card, .mk-live, .mk-glyph) { background: linear-gradient(165deg, #fff 30%, color-mix(in srgb, var(--accent) 30%, #fff)); color: #16181B; }
+[data-finish="tint"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(160deg, #fff 18%, color-mix(in srgb, var(--accent) 55%, #fff) 100%); color: #16181B; box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 12px 28px color-mix(in srgb, var(--accent) 35%, rgba(20,18,15,.25)); }
+[data-finish] .mk-cap small { color: inherit; opacity: .62; }
 
 /* Tethered card */
 .mk-thread { position: absolute; left: -40px; top: -90px; overflow: visible; pointer-events: none !important; }
@@ -525,7 +527,7 @@ details.more[open] summary::after { transform: rotate(45deg); }
   .editor { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 140px), rgb(24,26,28); }
   .rail, .icon-btn, .trial-pill, .made-with { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .rail, .icon-btn { background: color-mix(in srgb, var(--bg1) 94%, transparent); }
-  [data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph) { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.88); }
+  [data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(150deg, rgba(255,255,255,.82), rgba(255,255,255,.55) 60%, rgba(255,255,255,.7)); }
   .mk { will-change: transform; }
 }
 
@@ -657,3 +659,18 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 .stage.is-see[data-bg="solid"] { background: color-mix(in srgb, var(--bg1) calc(var(--bgA, 1) * 100%), transparent), repeating-conic-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 0 25%, transparent 0 50%) 0 0 / 20px 20px; }
 .app[data-mode="embed"] .stage.is-see { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--bg1) calc(var(--bgA, 1) * 100%), transparent) 0%, color-mix(in srgb, var(--bg2) calc(var(--bgA, 1) * 100%), transparent) 78%); }
 .app[data-mode="embed"] .stage-wrap:has(.stage.is-see) { background: transparent; }
+
+/* Finish picker: each option shows a little card in that finish */
+#finishes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; background: none; padding: 0; }
+#finishes button { display: grid; justify-items: center; gap: 5px; padding: 8px 2px 6px; border-radius: 10px; font-size: 11px; }
+#finishes button::before { content: ''; width: 34px; height: 24px; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+#finishes [data-v="paper"]::before { background: #FBF6EC; }
+#finishes [data-v="card"]::before { background: #fff; }
+#finishes [data-v="frosted"]::before { background: linear-gradient(150deg, rgba(255,255,255,.6), rgba(255,255,255,.15)); border: 1px solid rgba(255,255,255,.7); }
+#finishes [data-v="ink"]::before { background: #16181B; border: 1px solid rgba(255,255,255,.15); }
+#finishes [data-v="tint"]::before { background: linear-gradient(160deg, #fff 18%, color-mix(in srgb, #F07A42 60%, #fff)); }
+/* Building picker: large live preview of the chosen building */
+.pk-cur img.pk-big { width: 168px; height: 168px; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #fff, #ece7de); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); transition: opacity .2s; flex: none; }
+.pk-cur { gap: 16px; }
+.pk-refine { gap: 20px; }
+@media (max-width: 640px) { .pk-cur img.pk-big { width: 128px; height: 128px; } }

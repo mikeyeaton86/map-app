@@ -46,7 +46,7 @@ export const GLOBES = {
 
 export const WATERS = { light: 'Light', natural: 'Natural', deep: 'Deep' };
 
-export const FINISHES = { paper: 'Paper', frosted: 'Frosted glass', ink: 'Ink', tint: 'Accent gradient' };
+export const FINISHES = { paper: 'Paper', card: 'Card', frosted: 'Frosted', ink: 'Ink', tint: 'Gradient' };
 
 const tix = 'https://example.com/tickets';
 

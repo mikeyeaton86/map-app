@@ -82,6 +82,8 @@ const memo = (k, f) => { if (!urlCache.has(k)) urlCache.set(k, f()); return urlC
 
 export const photo = (key) => memo(`p${key}`, () => shoot(key, 640, 480, 'photo').toDataURL('image/jpeg', 0.88));
 export const thumb = (key) => memo(`t${key}`, () => shoot(key, 200, 200, 'thumb').toDataURL('image/png'));
+/** Large preview for the building picker, so colour and style changes are easy to see. */
+export const bigThumb = (key) => memo(`b${key}`, () => shoot(key, 440, 440, 'thumb').toDataURL('image/png'));
 
 /** Sticker: crop to the model and add a white die-cut edge plus a soft contact shadow. */
 export const cutout = (key) => memo(`c${key}`, () => {

@@ -2,7 +2,7 @@ import { Globe, llToVec } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { MARKER_STYLES, LABEL_LINES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
-import { thumb, forget } from './studio.js';
+import { thumb, bigThumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
 import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
@@ -404,11 +404,11 @@ function drawPicker() {
 function drawRefine() {
   const cur = parseKey(pickFor.building), box = $('#pkRefine');
   const i = info(cur.key);
-  if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${cur.type === 'm' ? 'Your 3D model' : 'Landmark · ' + esc(i.sub)}</small></span></div>`; return; }
+  if (cur.type !== 'g') { box.innerHTML = `<div class="pk-cur"><img class="pk-big" src="${bigThumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${cur.type === 'm' ? 'Your 3D model' : 'Landmark · ' + esc(i.sub)}</small></span></div>`; return; }
   const v = [...Array(VARIANTS).keys()].map((n) => { const k = `g:${cur.id}:${n}${cur.color ? ':' + cur.color : ''}`; return `<button class="pk-v${n === cur.variant ? ' is-on' : ''}" data-set="${k}" aria-label="Style ${n + 1}"><img src="${thumb(k)}" alt=""></button>`; }).join('');
   const accent = pal().accent;
   const c = ['', ...new Set([accent.toLowerCase(), ...PALETTE])].map((col) => { const k = `g:${cur.id}:${cur.variant}${col ? ':' + col : ''}`; return `<button class="pk-c${(cur.color || '') === col ? ' is-on' : ''}" data-set="${k}" style="--c:${col || 'transparent'}" aria-label="${col ? 'Colour ' + col : 'Original colours'}"></button>`; }).join('');
-  box.innerHTML = `<div class="pk-cur"><img src="${thumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></div><div class="pk-opts"><div class="pk-vs">${v}</div><div class="pk-cs">${c}</div></div>`;
+  box.innerHTML = `<div class="pk-cur"><img class="pk-big" src="${bigThumb(cur.key)}" alt=""><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></div><div class="pk-opts"><div class="pk-vs">${v}</div><div class="pk-cs">${c}</div></div>`;
 }
 function applyBuilding(key) {
   pickFor.building = key; save(); renderScene(); drawRefine();
@@ -416,6 +416,9 @@ function applyBuilding(key) {
 }
 $('#pkGrid').addEventListener('click', (e) => { const b = e.target.closest('.pk'); if (!b) return; const p = parseKey(b.dataset.key), cur = parseKey(pickFor.building); applyBuilding(p.type === 'g' && cur.type === 'g' && cur.color ? `${b.dataset.key}:${cur.color}` : b.dataset.key); });
 $('#pkRefine').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (b) applyBuilding(b.dataset.set); });
+// Hovering a style or colour previews it in the large image before you pick it.
+$('#pkRefine').addEventListener('pointerover', (e) => { const b = e.target.closest('[data-set]'), img = $('#pkRefine .pk-big'); if (b && img) img.src = bigThumb(b.dataset.set); });
+$('#pkRefine').addEventListener('pointerout', (e) => { const b = e.target.closest('[data-set]'), img = $('#pkRefine .pk-big'); if (b && img && !b.contains(e.relatedTarget)) img.src = bigThumb(pickFor.building); });
 $('#pkCats').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { pickCat = b.dataset.c; drawPicker(); } });
 $('#pkSearch').addEventListener('input', drawPicker);
 $('#pkFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) useModel(() => addFile(f), pickFor, $('#pkStatus')); e.target.value = ''; });
@@ -744,7 +747,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
-  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); on('#water', S.water || 'light'); on('#mode', pal().dark ? 'dark' : 'light');
+  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); { const none = ['sticker', 'model'].includes(S.markerStyle); $('#finishRow').hidden = none; $('#finishNone').hidden = !none; } on('#water', S.water || 'light'); on('#mode', pal().dark ? 'dark' : 'light');
   { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#terrain', surface()); on('#device', stage.dataset.device);

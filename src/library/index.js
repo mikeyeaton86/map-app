@@ -8,12 +8,14 @@ import { LANDMARKS as L1, CITY_LANDMARKS as C1 } from './landmarks.js';
 import { LANDMARKS2, CITY_LANDMARKS2 } from './landmarks2.js';
 import { GENERIC as G1, CATEGORIES as CAT1 } from './generic.js';
 import { GENERIC2, CATEGORIES2 } from './generic2.js';
+import { LANDMARKS3, CITY_LANDMARKS3 } from './landmarks3.js';
+import { GENERIC3 } from './generic3.js';
 
-const LANDMARKS = { ...L1, ...LANDMARKS2 };
-const GENERIC = { ...G1, ...GENERIC2 };
+const LANDMARKS = { ...L1, ...LANDMARKS2, ...LANDMARKS3 };
+const GENERIC = { ...G1, ...GENERIC2, ...GENERIC3 };
 const CATEGORIES = [...CAT1, ...CATEGORIES2.filter((c) => !CAT1.includes(c))];
 const CITY_LANDMARKS = { ...C1 };
-for (const [c, ids] of Object.entries(CITY_LANDMARKS2)) CITY_LANDMARKS[c] = [...new Set([...(CITY_LANDMARKS[c] || []), ...ids])].filter((id) => LANDMARKS[id]);
+for (const [c, ids] of [...Object.entries(CITY_LANDMARKS2), ...Object.entries(CITY_LANDMARKS3)]) CITY_LANDMARKS[c] = [...new Set([...(CITY_LANDMARKS[c] || []), ...ids])].filter((id) => LANDMARKS[id]);
 for (const c of Object.keys(CITY_LANDMARKS)) { CITY_LANDMARKS[c] = CITY_LANDMARKS[c].filter((id) => LANDMARKS[id]); if (!CITY_LANDMARKS[c].length) delete CITY_LANDMARKS[c]; }
 
 export { LANDMARKS, CITY_LANDMARKS, GENERIC, CATEGORIES, PALETTE };
