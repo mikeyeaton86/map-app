@@ -79,7 +79,7 @@ const pal = () => {
   for (const k of Object.keys(own)) if (own[k] === undefined) delete own[k];
   return customise(STYLE_MAP[S.palette] || STYLE_MAP.terrafold, own);
 };
-const surface = () => (!isPro() && GLOBES[S.globe]?.pro ? 'satellite' : S.globe);
+const surface = () => (!GLOBES[S.globe] ? 'relief' : !isPro() && GLOBES[S.globe].pro ? 'satellite' : S.globe);
 
 function applyTheme() {
   const p = pal(), r = app.style;
@@ -474,8 +474,6 @@ const TEMPLATES = [
   { key: 'vintage', name: 'Atlas', note: 'Old-world chart, dashed routes', globe: 'atlas', markerStyle: 'tether', finish: 'paper', route: 'dashed' },
   { key: 'noir', name: 'Noir', note: 'Gold dots on black', globe: 'dots', markerStyle: 'tether', finish: 'frosted' },
   { key: 'midnight', name: 'Midnight', note: 'Navy night, moving photos', globe: 'satellite', markerStyle: 'live', finish: 'frosted' },
-  { key: 'neonpulse', name: 'Neon Pulse', note: 'Electric cyan coasts on deep night', globe: 'neon', markerStyle: 'text', finish: 'frosted', pro: true },
-  { key: 'synthwave', name: 'Synthwave', note: 'Hot pink coastlines, violet sky', globe: 'neon', markerStyle: 'tether', finish: 'frosted', pro: true },
   { key: 'aurora', name: 'Aurora', note: 'Northern-lights gradient land', globe: 'gradient', markerStyle: 'text', finish: 'frosted', pro: true },
   { key: 'sunset', name: 'Sunset', note: 'Peach to gold, glowing coasts', globe: 'gradient', markerStyle: 'tether', finish: 'paper', pro: true },
   { key: 'aquarelle', name: 'Aquarelle', note: 'Hand-washed watercolour Earth', globe: 'watercolour', markerStyle: 'sticker', finish: 'paper', pro: true },

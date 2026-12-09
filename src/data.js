@@ -39,7 +39,6 @@ export const GLOBES = {
   atlas: { name: 'Atlas', note: 'Flat land, hairline coasts and a graticule.' },
   engraved: { name: 'Engraved', note: 'Hatched seas and rippled coastlines, like a copperplate chart.' },
   dots: { name: 'Dot matrix', note: 'Continents drawn in fine round dots.' },
-  neon: { name: 'Neon coast', note: 'Night Earth with glowing coastlines.', pro: true },
   gradient: { name: 'Gradient', note: 'Land washed in a two-colour gradient over a deep sea.', pro: true },
   watercolour: { name: 'Watercolour', note: 'Pigment washes and granulated paper texture.', pro: true },
   foil: { name: 'Gold foil', note: 'Gilded, grained continents on a lacquered sea.', pro: true },
