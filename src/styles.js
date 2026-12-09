@@ -100,6 +100,7 @@ export function customise(base, c = {}) {
     coast: c.land || c.ink ? undefined : base.coast, card: c.card || (c.bg || c.ink ? undefined : base.card),
   });
   return { ...base, ...p, display: FONT_CSS[c.display] || base.display, body: FONT_CSS[c.body] || base.body,
-    key: base.key + ':' + ['bg', 'bg2', 'ink', 'accent', 'land', 'sea', 'card'].map((k) => c[k] || '').join(',') };
+    // Land and sea are left out of the key: the globe recolours them live without a repaint.
+    key: base.key + ':' + ['bg', 'bg2', 'ink', 'accent', 'card'].map((k) => c[k] || '').join(',') };
 }
 function lum(h) { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }

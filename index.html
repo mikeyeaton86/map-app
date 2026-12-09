@@ -49,45 +49,54 @@
     </section>
 
     <section class="pane" data-pane="style">
-      <h3>Design style</h3>
-      <div class="swatches" id="palettes"></div>
-      <div class="custom" id="custom">
-        <div class="custom-head"><h4>Your colours and fonts</h4><button class="link" id="customReset">Reset to style</button></div>
-        <div class="combos" id="combos" aria-label="Colour palettes"></div>
-        <div class="colours">
-          <label><button type="button" class="cp-btn" data-c="bg"></button><span>Background</span></label>
-          <label><button type="button" class="cp-btn" data-c="bg2"></button><span>Background edge</span></label>
-          <label><button type="button" class="cp-btn" data-c="ink"></button><span>Text</span></label>
-          <label><button type="button" class="cp-btn" data-c="accent"></button><span>Accent</span></label>
-          <label><button type="button" class="cp-btn" data-c="card"></button><span>Cards</span></label>
-          <label><button type="button" class="cp-btn" data-c="land"></button><span>Land</span></label>
-          <label><button type="button" class="cp-btn" data-c="sea"></button><span>Sea</span></label>
+      <h3>Template</h3>
+      <div class="templates" id="palettes"></div>
+
+      <h3>Globe</h3>
+      <div class="choices globes-row" id="globes"></div>
+
+      <h3>Colour</h3>
+      <div class="ce" id="custom">
+        <div class="ce-targets" role="tablist" aria-label="What to colour">
+          <button type="button" role="tab" data-t="land" class="is-on"><i></i><span>Earth</span></button>
+          <button type="button" role="tab" data-t="sea"><i></i><span>Water</span></button>
+          <button type="button" role="tab" data-t="bg"><i></i><span>Backdrop</span></button>
+          <button type="button" role="tab" data-t="accent"><i></i><span>Accent</span></button>
         </div>
-        <label class="field"><span>Heading font</span><select data-f="display" id="fontDisplay"></select></label>
-        <label class="field"><span>Body font</span><select data-f="body" id="fontBody"></select></label>
+        <div class="ce-pad" id="cePad" aria-label="Swipe to choose a colour" role="slider" tabindex="0"><canvas width="360" height="180"></canvas><span class="ce-mark"></span><span class="ce-loupe"></span></div>
+        <div class="ce-tones" id="ceTones" aria-label="Tones"></div>
+        <div class="ce-foot"><button type="button" class="link" id="ceExact">Exact colour</button><button type="button" class="link" id="customReset">Reset to template</button></div>
       </div>
-      <h3>View</h3>
-      <div class="seg" id="projection"><button data-v="globe">3D globe</button><button data-v="flat" data-pro>Flat map <em class="pro-tag">Pro</em></button></div>
-      <h3>Buildings</h3>
-      <div class="seg" id="bldMode"><button data-v="landmarks" data-pro>City landmarks <em class="pro-tag">Pro</em></button><button data-v="own">Own buildings</button></div>
-      <p class="hint">City landmarks shows the landmark wherever a city has one. Own buildings shows each location's chosen building.</p>
-      <h3>Surface</h3>
-      <div class="choices" id="globes"></div>
-      <h3>Marker</h3>
-      <div class="choices markers" id="markerStyles"></div>
-      <label class="field inline"><span>Marker size</span><input type="range" id="markerSize" min="0.7" max="1.5" step="0.05"></label>
-      <h3>Card finish</h3>
-      <div class="seg" id="finishes"></div>
-      <h3>Routes</h3>
-      <label class="toggle"><input type="checkbox" id="routesShow"><span>Connect locations in order</span></label>
-      <div class="seg" id="routeStyle"><button data-v="solid">Hairline</button><button data-v="dashed">Dashed</button></div>
-      <label class="toggle"><input type="checkbox" id="routesAnimate"><span>Animate the route drawing on</span></label>
-      <label class="field inline"><span>Arc height</span><input type="range" id="routeArc" min="0" max="1" step="0.05"></label>
-      <h3>Scene</h3>
-      <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button></div>
-      <label class="toggle"><input type="checkbox" id="showTitle"><span>Show title</span></label>
-      <label class="toggle"><input type="checkbox" id="showRail"><span>Show location list</span></label>
-      <label class="toggle"><input type="checkbox" id="autoRotate"><span>Slow spin when idle</span></label>
+
+      <h3>Type</h3>
+      <div class="pairs" id="pairs"></div>
+
+      <details class="more">
+        <summary>Map and markers</summary>
+        <h3>View</h3>
+        <div class="seg" id="projection"><button data-v="globe">3D globe</button><button data-v="flat" data-pro>Flat map <em class="pro-tag">Pro</em></button></div>
+        <h3>Buildings</h3>
+        <div class="seg" id="bldMode"><button data-v="landmarks" data-pro>City landmarks <em class="pro-tag">Pro</em></button><button data-v="own">Own buildings</button></div>
+        <p class="hint">City landmarks shows the landmark wherever a city has one. Own buildings shows each location's chosen building.</p>
+        <h3>Marker</h3>
+        <div class="choices markers" id="markerStyles"></div>
+        <label class="field inline"><span>Marker size</span><input type="range" id="markerSize" min="0.7" max="1.5" step="0.05"></label>
+        <h3>Card finish</h3>
+        <div class="seg" id="finishes"></div>
+      </details>
+      <details class="more">
+        <summary>Routes and scene</summary>
+        <h3>Routes</h3>
+        <label class="toggle"><input type="checkbox" id="routesShow"><span>Connect locations in order</span></label>
+        <div class="seg" id="routeStyle"><button data-v="solid">Hairline</button><button data-v="dashed">Dashed</button></div>
+        <label class="toggle"><input type="checkbox" id="routesAnimate"><span>Animate the route drawing on</span></label>
+        <label class="field inline"><span>Arc height</span><input type="range" id="routeArc" min="0" max="1" step="0.05"></label>
+        <h3>Scene</h3>
+        <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button></div>
+        <label class="toggle"><input type="checkbox" id="showTitle"><span>Show title</span></label>
+        <label class="toggle"><input type="checkbox" id="showRail"><span>Show location list</span></label>
+        <label class="toggle"><input type="checkbox" id="autoRotate"><span>Slow spin when idle</span></label>
+      </details>
     </section>
 
     <section class="pane" data-pane="embed">

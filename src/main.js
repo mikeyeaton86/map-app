@@ -91,6 +91,7 @@ let surfaceKey = '';
 async function renderGlobe() {
   const sf = surface(), key = sf + pal().key;
   if (key !== surfaceKey) { surfaceKey = key; await globe.setSurface(sf, pal()); }
+  applyColours();
   $('#credit').hidden = sf !== 'satellite';
 }
 function renderScene() {
@@ -444,16 +445,28 @@ function set(path, v) {
   if (b) S[a][b] = v; else S[a] = v;
   save(); syncControls(); renderScene(); updateEmbed();
 }
-$('#palettes').innerHTML = STYLES.map((p) => `<button class="swatch style-sw" data-v="${p.key}"><i style="background:${p.bg[0]};color:${p.ink}"><em style="font-family:${p.display}">Aa</em><s style="background:${p.accent}"></s><u style="background:${p.sea}"></u></i><span>${p.name}</span></button>`).join('');
+// A few classy templates. Each sets the whole look; every part can still be changed afterwards.
+const TEMPLATES = [
+  { key: 'terrafold', name: 'Terrafold', note: 'Ivory paper, true-colour Earth', globe: 'satellite', markerStyle: 'tether', finish: 'paper' },
+  { key: 'graphite', name: 'Graphite', note: 'Dark studio, champagne details', globe: 'satellite', markerStyle: 'tether', finish: 'paper' },
+  { key: 'nordic', name: 'Plaster', note: 'White sculpted relief', globe: 'relief', markerStyle: 'sticker', finish: 'paper' },
+  { key: 'vintage', name: 'Atlas', note: 'Old-world chart, dashed routes', globe: 'atlas', markerStyle: 'tether', finish: 'paper', route: 'dashed' },
+  { key: 'noir', name: 'Noir', note: 'Gold dots on black', globe: 'dots', markerStyle: 'tether', finish: 'frosted' },
+  { key: 'midnight', name: 'Midnight', note: 'Navy night, moving photos', globe: 'satellite', markerStyle: 'live', finish: 'frosted' },
+];
+$('#palettes').innerHTML = TEMPLATES.map((tp) => {
+  const st = STYLE_MAP[tp.key], pro = GLOBES[tp.globe]?.pro || PRO_MARKERS.has(tp.markerStyle);
+  return `<button class="tpl" data-v="${tp.key}"${pro ? ' data-pro' : ''} style="--tbg:${st.bg[0]};--tbg2:${st.bg[1]}">
+    <span class="tpl-art"><img src="./tpl/${tp.key}.jpg" alt="" loading="lazy" onerror="this.remove()"></span><span class="tpl-txt"><b style="font-family:${st.display}">${tp.name}${pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${tp.note}</small></span></button>`;
+}).join('');
 $('#palettes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]'); if (!b) return;
-  const st = STYLE_MAP[b.dataset.v], d = st.defaults;
-  // A design style sets the whole look; every part can still be changed afterwards.
+  const tp = TEMPLATES.find((x) => x.key === b.dataset.v), st = STYLE_MAP[tp.key];
   S.palette = st.key; S.accent = null; S.custom = {};
-  if (d.globe) S.globe = d.globe; if (d.markerStyle) S.markerStyle = d.markerStyle; if (d.finish) S.finish = d.finish; if (d.route) S.routes.style = d.route;
+  S.globe = tp.globe; S.markerStyle = tp.markerStyle; S.finish = tp.finish; S.routes.style = tp.route || 'solid';
   surfaceKey = ''; save(); syncControls(); renderScene(); updateEmbed();
 });
-choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
+choiceGroup($('#globes'), Object.entries(GLOBES), 'globe', (k, g) => `<button class="choice" data-v="${k}"${g.pro ? ' data-pro' : ''}><span class="globe-thumb g-${k}"><img src="./tpl/surface-${k}.png" alt="" loading="lazy" onerror="this.remove()"></span><b>${g.name}${g.pro ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${g.note}</small></button>`);
 choiceGroup($('#markerStyles'), Object.entries(MARKER_STYLES), 'markerStyle', (k, m) => `<button class="choice" data-v="${k}"${PRO_MARKERS.has(k) ? ' data-pro' : ''}><b>${m.name}${PRO_MARKERS.has(k) ? ' <em class="pro-tag">Pro</em>' : ''}</b><small>${m.note}</small></button>`);
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
@@ -477,42 +490,96 @@ $('#bldMode').addEventListener('click', (e) => { const b = e.target.closest('[da
 $('#projection').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('projection', b.dataset.v); });
 $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('routes.style', b.dataset.v); });
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
-// Customise: every colour and font, on every plan.
-for (const id of ['#fontDisplay', '#fontBody']) $(id).innerHTML = FONTS.map((f) => `<option value="${f.key}" style="font-family:${f.css}">${f.name}</option>`).join('');
-let customT;
-function setCustom(patch) {
+// Colour engine: pick what to colour (earth, water, backdrop, accent), then swipe across the
+// spectrum. The globe recolours live under your finger (shader uniforms, no repaint).
+let customT, ceTarget = 'land';
+function setCustom(patch, live = false) {
   S.custom = { ...(S.custom || {}), ...patch };
   if (patch.accent) S.accent = null;
-  save(); applyTheme(); syncCustom();
-  clearTimeout(customT); customT = setTimeout(() => { renderScene(); updateEmbed(); }, 160);
+  applyTheme(); applyColours(); syncCustom();
+  clearTimeout(customT); customT = setTimeout(() => { save(); renderScene(); updateEmbed(); }, live ? 260 : 60);
 }
-$('#custom').addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) setCustom({ [f]: e.target.value }); });
-// Any colour from the spectrum, plus swatches and recent colours.
+function applyColours() {
+  const p = pal(), c = S.custom || {};
+  globe.setColours({ land: p.land, sea: p.sea, tintLand: c.land ? 0.62 : 0, tintSea: c.sea ? 0.85 : 0 });
+}
+const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
+const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
+// Pad mapping: across = hue (with a neutral strip at the right end), down = light pastel to deep shade.
+const GREY = 0.9;
+function padColour(x, y) {
+  const l = 0.93 - y * 0.86;
+  if (x > GREY) return hsl2hex(0, 0, l);
+  const s = 0.28 + 0.5 * (1 - Math.abs(y - 0.48) * 1.6);
+  return hsl2hex((x / GREY) * 360, Math.max(0.12, Math.min(0.78, s)), l);
+}
+function padPos(hex) {
+  const { h, s, l } = hex2hsl(hex), y = Math.max(0, Math.min(1, (0.93 - l) / 0.86));
+  return { x: s < 0.08 ? (GREY + 1) / 2 : (h / 360) * GREY, y };
+}
+{
+  const cv = $('#cePad canvas'), g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height);
+  for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) {
+    const n = parseInt(padColour(i / (cv.width - 1), j / (cv.height - 1)).slice(1), 16), o = (j * cv.width + i) * 4;
+    img.data[o] = n >> 16; img.data[o + 1] = (n >> 8) & 255; img.data[o + 2] = n & 255; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const shade = (hex, k) => { const { h, s, l } = hex2hsl(hex); return hsl2hex(h, s, Math.max(0, Math.min(1, l + k))); };
+function pickColour(hex, live) {
+  const patch = { [ceTarget]: hex };
+  // A backdrop brings its edge shade along, and the text flips to stay readable.
+  if (ceTarget === 'bg') {
+    const dark = lum(hex) < 0.45;
+    patch.bg2 = shade(hex, dark ? -0.06 : -0.08);
+    const ink = pal().ink;
+    if (dark !== lum(ink) > 0.5) patch.ink = dark ? '#F2EFE9' : '#1F2420';
+  }
+  setCustom(patch, live);
+}
+{
+  const pad = $('#cePad'), loupe = $('.ce-loupe', pad);
+  const at = (e) => { const r = pad.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), r }; };
+  const show = (e) => {
+    const { x, y } = at(e), hex = padColour(x, y);
+    loupe.style.left = `${x * 100}%`; loupe.style.top = `${y * 100}%`; loupe.style.background = hex;
+    pickColour(hex, true);
+  };
+  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); pad.classList.add('is-active', e.pointerType === 'touch' ? 'is-touch' : 'is-mouse'); show(e); });
+  pad.addEventListener('pointermove', (e) => { if (pad.classList.contains('is-active')) show(e); });
+  const up = () => { pad.classList.remove('is-active', 'is-touch', 'is-mouse'); save(); };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  pad.addEventListener('keydown', (e) => {
+    const k = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.04], ArrowDown: [0, 0.04] }[e.key]; if (!k) return;
+    e.preventDefault(); const p0 = padPos(currentTarget()); pickColour(padColour(Math.max(0, Math.min(1, p0.x + k[0])), Math.max(0, Math.min(1, p0.y + k[1]))), true);
+  });
+}
+const currentTarget = () => { const p = pal(); return { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent }[ceTarget]; };
+$('.ce-targets').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; ceTarget = b.dataset.t; syncCustom(); });
+$('#ceTones').addEventListener('click', (e) => { const b = e.target.closest('[data-hex]'); if (b) pickColour(b.dataset.hex); });
 const colourPicker = new ColorPicker();
-$('#custom').addEventListener('click', (e) => {
-  const b = e.target.closest('.cp-btn');
-  if (b) { const k = b.dataset.c; colourPicker.open(b, b.dataset.hex, (hex) => setCustom({ [k]: hex })); return; }
-  const c = e.target.closest('[data-combo]');
-  if (c) { const [bg, bg2, ink, accent, land, sea] = COMBOS[+c.dataset.combo].c; setCustom({ bg, bg2, ink, accent, land, sea, card: undefined }); }
-});
-// Ready-made colour palettes that keep the current fonts.
-const COMBOS = [
-  ['Sandstone', '#F4EFE6 #E4DACA #1F2420 #A9573A #F1E9DC #CFC3B0'], ['Midnight brass', '#14181F #0B0E13 #F2EDE4 #C9A46A #2A303A #161B22'],
-  ['Sea glass', '#EEF4F2 #D3E3DF #1D3330 #3E8C7E #F7F5EE #A7CBC3'], ['Rosé', '#FBF1EE #F0DAD4 #3A2226 #C25B6E #FCF4F1 #E5C4BE'],
-  ['Forest', '#E9EDE4 #D2DACB #1D2A20 #4F7A4A #F2F3EC #B9C7B3'], ['Ink & cobalt', '#F7F7F5 #E6E7EA #15171C #2F55D4 #FFFFFF #D5DAE4'],
-  ['Saffron', '#FFF6E5 #F7E3BC #2E2212 #D98E04 #FFF9EE #EBD3A2'], ['Plum night', '#1E1626 #120C18 #F1E9F5 #B28AE0 #33283D #1A1320'],
-  ['Arctic', '#F2F6FA #DCE6EF #17232E #5A8DB8 #FFFFFF #C3D4E3'], ['Desert dusk', '#F6E7DA #E8CDB6 #3A2318 #C8693C #F8EADC #DDB79B'],
-  ['Mono', '#FFFFFF #EDEDED #111111 #111111 #FFFFFF #DDDDDD'], ['Emerald night', '#0F2420 #08150F #EAF2EC #3FB58A #1C3A33 #0C1C18'],
-].map(([name, cs]) => ({ name, c: cs.split(' ') }));
-$('#combos').innerHTML = COMBOS.map((p, i) => `<button type="button" data-combo="${i}" title="${p.name}" aria-label="${p.name} palette"><i style="background:${p.c[0]}"></i><i style="background:${p.c[3]}"></i><i style="background:${p.c[5]}"></i></button>`).join('');
-$('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); syncCustom(); updateEmbed(); };
+$('#ceExact').onclick = (e) => colourPicker.open(e.currentTarget, currentTarget(), (hex) => pickColour(hex, true));
+// Type: a handful of tasteful pairings instead of two font menus.
+const PAIRS = [
+  { name: 'Editorial', d: 'instrument', b: 'inter' }, { name: 'Warm', d: 'fraunces', b: 'dmsans' }, { name: 'Classic', d: 'cormorant', b: 'inter' },
+  { name: 'Couture', d: 'bodoni', b: 'manrope' }, { name: 'Modern', d: 'archivo', b: 'archivo' }, { name: 'Technical', d: 'plex', b: 'plex' },
+];
+const FCSS = Object.fromEntries(FONTS.map((f) => [f.key, f.css]));
+$('#pairs').innerHTML = PAIRS.map((pr, i) => `<button type="button" data-pair="${i}"><em style="font-family:${FCSS[pr.d]}">Aa</em><span>${pr.name}</span></button>`).join('');
+$('#pairs').addEventListener('click', (e) => { const b = e.target.closest('[data-pair]'); if (!b) return; const pr = PAIRS[+b.dataset.pair]; setCustom({ display: pr.d, body: pr.b }); });
+$('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
 function syncCustom() {
   const p = pal(), c = S.custom || {};
-  const now = { bg: p.bg[0], bg2: p.bg[1], ink: p.ink, accent: p.accent, card: p.card, land: p.land, sea: p.sea };
-  for (const el of $$('#custom [data-c]')) { const k = el.dataset.c, v = /^#[0-9a-f]{6}$/i.test(now[k]) ? now[k] : '#ffffff'; el.dataset.hex = v; el.style.setProperty('--c', v); el.parentElement.classList.toggle('is-set', !!c[k] || (k === 'accent' && !!S.accent)); }
-  const fontKey = (css) => FONTS.find((f) => f.css === css)?.key || 'inter';
-  $('#fontDisplay').value = c.display || fontKey(p.display);
-  $('#fontBody').value = c.body || fontKey(p.body);
+  const now = { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent };
+  for (const b of $$('.ce-targets [data-t]')) { const k = b.dataset.t; b.classList.toggle('is-on', k === ceTarget); b.setAttribute('aria-selected', k === ceTarget); $('i', b).style.background = now[k]; }
+  const cur = now[ceTarget], pos = padPos(cur), mark = $('#cePad .ce-mark');
+  mark.style.left = `${pos.x * 100}%`; mark.style.top = `${pos.y * 100}%`; mark.style.background = cur;
+  const { h, s } = hex2hsl(cur);
+  $('#ceTones').innerHTML = [0.9, 0.8, 0.68, 0.56, 0.45, 0.34, 0.24, 0.14].map((l) => { const hx = hsl2hex(h, Math.max(s, 0.08) * (l > 0.8 ? 0.7 : 1), l); return `<button type="button" data-hex="${hx}" style="--c:${hx}" aria-label="${hx}"></button>`; }).join('');
+  const fk = (css) => FONTS.find((f) => f.css === css)?.key;
+  const d = c.display || fk(p.display), bd = c.body || fk(p.body);
+  $$('#pairs [data-pair]').forEach((b) => { const pr = PAIRS[+b.dataset.pair]; b.classList.toggle('is-on', pr.d === d && pr.b === bd); });
 }
 $('#markerSize').addEventListener('input', (e) => { S.markerSize = +e.target.value; save(); globe.modelSize = layer.size = S.markerSize; });
 $('#routeArc').addEventListener('input', (e) => { S.routes.arc = +e.target.value; save(); clearTimeout(e.target._t); e.target._t = setTimeout(() => { S.routes.animate = false; renderScene(); S.routes.animate = $('#routesAnimate').checked; }, 60); });
@@ -524,7 +591,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
-  on('#palettes', S.palette); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
+  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
@@ -576,9 +643,11 @@ let sheetFrac = 0.5;
 function syncSheet() {
   const open = mobile.matches && app.classList.contains('ed-open');
   editor.style.setProperty('--sheet-h', `${Math.round(sheetFrac * innerHeight)}px`);
-  globe.setEditorInset(open ? Math.min(sheetFrac, 0.62) * innerHeight : 0);
+  const floating = !mobile.matches && app.dataset.mode === 'edit';
+  globe.setEditorInset(open ? Math.min(sheetFrac, 0.62) * innerHeight : 0, floating ? editor.offsetWidth + 14 : 0);
 }
 new MutationObserver(syncSheet).observe(app, { attributes: true, attributeFilter: ['class'] });
+requestAnimationFrame(syncSheet);
 mobile.addEventListener('change', syncSheet); addEventListener('resize', syncSheet);
 {
   let y0 = 0, h0 = 0, lastY = 0, lastT = 0, v = 0, dragging = false;

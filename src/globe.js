@@ -70,7 +70,14 @@ export class Globe {
 
     this.world = new THREE.Group();
     this.scene.add(this.world);
-    this.sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 128), new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }));
+    // Live recolouring: earth and water colours are shader uniforms over a land mask, so they change
+    // instantly (no repaint) while you swipe through the colour engine.
+    this.rc = {
+      uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 },
+      uLandD: { value: new THREE.Vector3() }, uSeaD: { value: new THREE.Vector3() },
+      uLandTo: { value: new THREE.Color() }, uSeaTo: { value: new THREE.Color() }, uLandAmt: { value: 0 }, uSeaAmt: { value: 0 },
+    };
+    this.sphere = new THREE.Mesh(new THREE.SphereGeometry(R, 192, 128), this.recolour(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })));
     this.world.add(this.sphere);
     this.atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 96, 64), new THREE.ShaderMaterial({
       transparent: true, side: THREE.BackSide, depthWrite: false,
@@ -291,6 +298,58 @@ export class Globe {
     return t;
   }
 
+  /** Add the live earth/water recolour to a material. rect maps its UVs into the world map (for tiles). */
+  recolour(mat, rect = [0, 0, 1, 1]) {
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+uniform sampler2D uMask; uniform float uOn, uSat, uLandAmt, uSeaAmt; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo; uniform vec4 uRect;`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+if (uOn > 0.5) {
+  float lm = smoothstep(0.3, 0.7, texture2D(uMask, uRect.xy + vMapUv * uRect.zw).r);
+  if (uSat > 0.5) {
+    float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 c = mix(diffuseColor.rgb, uSeaTo * clamp(0.5 + l * 3.2, 0.0, 1.7), uSeaAmt * (1.0 - lm));
+    diffuseColor.rgb = mix(c, uLandTo * clamp(0.3 + l * 2.6, 0.0, 1.9), uLandAmt * lm);
+  } else {
+    diffuseColor.rgb = max(diffuseColor.rgb + mix(uSeaD, uLandD, lm), 0.0);
+  }
+}
+#endif`);
+    };
+    return mat;
+  }
+
+  /** Earth and water colours, applied live. tint: on satellite, how strongly to tint land / sea. */
+  async setColours({ land, sea, tintLand = 0, tintSea = 0 }) {
+    const rc = this.rc;
+    if (!rc.uMask.value) { this._maskP ||= this.landMask(); rc.uMask.value = await this._maskP; }
+    const b = this.baked || { land, sea }, lin = (h) => new THREE.Color(h);
+    const d = (to, from) => { const a = lin(to), f = lin(from); return new THREE.Vector3(a.r - f.r, a.g - f.g, a.b - f.b); };
+    rc.uLandD.value.copy(d(land, b.land)); rc.uSeaD.value.copy(d(sea, b.sea));
+    rc.uLandTo.value.set(land); rc.uSeaTo.value.set(sea);
+    rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
+    rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
+    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea ? 1 : 0) : (rc.uLandD.value.lengthSq() + rc.uSeaD.value.lengthSq() > 1e-7 ? 1 : 0);
+  }
+
+  async landMask() {
+    const polys = await this.landPolys().catch(() => null);
+    const mw = 2048, mh = 1024, m = document.createElement('canvas'); m.width = mw; m.height = mh;
+    const mg = m.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, mw, mh); mg.fillStyle = '#fff';
+    if (polys) for (const poly of polys) for (const ring of poly) {
+      const pts = []; let off = 0, prev = ring[0][0];
+      for (const [lon, lat] of ring) { if (lon - prev > 180) off -= 360; else if (prev - lon > 180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+      const wrap = Math.round((pts[pts.length - 1][0] - pts[0][0]) / 360);
+      if (wrap) { const pole = pts.reduce((a, p) => a + p[1], 0) < 0 ? -90 : 90; pts.push([pts[pts.length - 1][0], pole], [pts[0][0], pole]); }
+      for (const shift of [-360, 0, 360]) { mg.beginPath(); pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * mw, y = ((90 - lat) / 180) * mh; k ? mg.lineTo(x, y) : mg.moveTo(x, y); }); mg.closePath(); mg.fill('evenodd'); }
+    }
+    const t = new THREE.CanvasTexture(m); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    return t;
+  }
+
   async setSurface(style, pal) {
     const token = (this.surfaceToken = {});
     this.surface = style;
@@ -298,7 +357,7 @@ export class Globe {
     const m = this.sphere.material;
     const old = this.painted;
     if (style === 'satellite') {
-      this.painted = null;
+      this.painted = null; this.baked = null;
       m.map = this.dayTex; m.bumpMap = this.topoTex; m.bumpScale = 3; m.roughness = 0.9; m.toneMapped = true;
       this.atmo.visible = !this.flat; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
@@ -306,6 +365,7 @@ export class Globe {
       const painted = await this.paint(style, pal);
       if (this.surfaceToken !== token) { painted.dispose(); return; }
       this.painted = painted;
+      this.baked = { land: pal.land, sea: pal.sea };
       if (old === painted) return;
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
@@ -358,7 +418,7 @@ export class Globe {
           loadImage(`${this.base}tex/bm/${t.j}-${t.i}.jpg`).then((img) => {
             t.tex = this.texFrom(img); t.loading = false;
             // No bump here: the full-res imagery already carries its own terrain shading.
-            const mat = new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+            const mat = this.recolour(new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [t.i / 8, 1 - (t.j + 1) / 4, 1 / 8, 1 / 4]);
             const geo = this.flat ? new THREE.PlaneGeometry(0.5, 0.5) : new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4);
             t.mesh = new THREE.Mesh(geo, mat);
             if (this.flat) t.mesh.position.copy(this.P(t.lat, t.lon, 0.0004));
@@ -483,19 +543,20 @@ export class Globe {
   /** Keep the globe centred in the space left by an open panel (px on the right / bottom). */
   setInset(x, y) { this.insetTarget = { x, y }; }
   /** Mobile editor sheet: keep the whole globe in the space above it, scaled to fit, so edits show live. */
-  setEditorInset(y) { this.editorInset = y; }
+  setEditorInset(y, left = 0) { this.editorInset = y; this.editorLeft = left; }
   applyInset() {
     const card = this.insetTarget || { x: 0, y: 0 }, ed = this.editorInset || 0;
-    const t = { x: card.x, y: Math.max(card.y, ed) }, c = (this.inset ||= { x: 0, y: 0, z: 1 });
-    c.x += (t.x - c.x) * 0.14; c.y += (t.y - c.y) * 0.14;
+    const t = { x: card.x, y: Math.max(card.y, ed), l: this.editorLeft || 0 }, c = (this.inset ||= { x: 0, y: 0, z: 1, l: 0 });
+    c.x += (t.x - c.x) * 0.14; c.y += (t.y - c.y) * 0.14; c.l += (t.l - c.l) * 0.14;
     // Only the editor sheet shrinks the globe; a location card just shifts it.
     const tz = ed > 0 ? Math.min(1, Math.max(0.4, ((this.h - ed) / this.h) * 0.92)) : 1;
     c.z += (tz - c.z) * 0.14;
     const cam = this.camera;
     if (Math.abs(c.z - 1) > 0.002) cam.zoom = c.z; else cam.zoom = c.z = 1;
-    if (Math.abs(c.x) < 0.5 && Math.abs(c.y) < 0.5) { if (cam.view) { cam.aspect = this.w / this.h; cam.clearViewOffset(); } else cam.updateProjectionMatrix(); return; }
-    cam.aspect = (this.w + c.x) / (this.h + c.y);
-    cam.setViewOffset(this.w + c.x, this.h + c.y, c.x, c.y, this.w, this.h);
+    if (Math.abs(c.x) < 0.5 && Math.abs(c.y) < 0.5 && Math.abs(c.l) < 0.5) { if (cam.view) { cam.aspect = this.w / this.h; cam.clearViewOffset(); } else cam.updateProjectionMatrix(); return; }
+    // A floating editor on the left pushes the centre right; a card on the right or a sheet below pushes it away.
+    cam.aspect = (this.w + c.x + c.l) / (this.h + c.y);
+    cam.setViewOffset(this.w + c.x + c.l, this.h + c.y, c.x, c.y, this.w, this.h);
   }
 
   tick() {

@@ -394,3 +394,126 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .cta-sm { background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 6px 12px; font-size: 12.5px; }
 .trial-pill { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; font: 600 10.5px/1 var(--sans, Inter); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--panel); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); padding: 6px 10px; border-radius: 999px; pointer-events: none; }
 .trial-pill[hidden] { display: none; }
+
+/* ---------- Style tab: templates, colour engine, type ---------- */
+.templates { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.tpl { position: relative; display: grid; align-content: end; gap: 2px; min-height: 118px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); text-align: left; overflow: hidden; cursor: pointer; color: var(--ink); background: radial-gradient(120% 90% at 50% 30%, var(--bg) 0%, var(--bg2) 85%); transition: transform .2s, box-shadow .2s; }
+.tpl::before { content: ''; position: absolute; left: 50%; top: 12px; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ac) 30%, #fff), var(--ac) 70%); opacity: .5; }
+.tpl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tpl b, .tpl small { position: relative; z-index: 1; }
+.tpl b { font-size: 19px; font-weight: 400; line-height: 1.1; }
+.tpl small { font-size: 11px; opacity: .72; }
+.tpl:has(img) b, .tpl:has(img) small { text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 70%, transparent); }
+.tpl:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20,18,15,.16); }
+.tpl.is-on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tpl .pro-tag { vertical-align: 3px; }
+
+.ce { display: grid; gap: 12px; }
+.ce-targets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ce-targets button { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border-radius: 12px; border: 1px solid transparent; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.ce-targets i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.12); transition: background .12s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+.ce-targets button.is-on { color: var(--ink); border-color: var(--line); background: color-mix(in srgb, var(--card) 70%, transparent); }
+.ce-targets button.is-on i { transform: scale(1.12); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 0 0 3px var(--panel), 0 0 0 4.5px var(--accent); }
+.ce-pad { position: relative; height: 150px; border-radius: 14px; overflow: visible; touch-action: none; cursor: crosshair; }
+.ce-pad canvas { display: block; width: 100%; height: 100%; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.ce-pad:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ce-mark { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 2px 8px rgba(0,0,0,.3); pointer-events: none; transition: left .25s cubic-bezier(.2,.8,.2,1), top .25s cubic-bezier(.2,.8,.2,1); }
+.ce-pad.is-active .ce-mark { opacity: 0; transition: none; }
+.ce-loupe { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.18), 0 12px 28px rgba(0,0,0,.35); pointer-events: none; transform: scale(0); opacity: 0; transition: transform .22s cubic-bezier(.3,1.5,.5,1), opacity .15s; }
+.ce-pad.is-active .ce-loupe { transform: scale(1); opacity: 1; }
+.ce-pad.is-touch .ce-loupe { transform: translateY(-46px) scale(1.15); }
+.ce-tones { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.ce-tones button { aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(0,0,0,.1); background: var(--c); padding: 0; cursor: pointer; transition: transform .15s; }
+.ce-tones button:hover { transform: scale(1.14); }
+.ce-foot { display: flex; justify-content: space-between; }
+
+.pairs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pairs button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px 8px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 60%, transparent); color: var(--ink); cursor: pointer; }
+.pairs em { font-style: normal; font-size: 26px; line-height: 1.1; }
+.pairs span { font-size: 11.5px; color: var(--muted); }
+.pairs button.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+details.more { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 4px; }
+details.more summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 14px; font-weight: 500; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::after { content: '+'; font-size: 18px; color: var(--muted); transition: transform .2s; }
+details.more[open] summary::after { transform: rotate(45deg); }
+.globes-row { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.globes-row .choice { padding: 6px 4px 8px; text-align: center; }
+.globes-row .choice small { display: none; }
+.globes-row .choice b { font-size: 11px; font-family: var(--sans, Inter); font-weight: 500; display: block; line-height: 1.2; }
+.globes-row .choice .pro-tag { display: block; width: max-content; margin: 3px auto 0; }
+.globe-thumb { position: relative; overflow: hidden; }
+.globe-thumb img { position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; display: block; }
+
+/* =====================================================================
+   Studio UI: a dark, floating glass editor over a full-bleed stage.
+   The map keeps its own palette; the tool chrome has one bold look.
+   ===================================================================== */
+@media (min-width: 821px) {
+  .app[data-mode="edit"] { grid-template-columns: minmax(0, 1fr); }
+  .app[data-mode="edit"] .editor { position: fixed; left: 14px; top: 14px; bottom: 14px; width: 372px; border-radius: 24px; border: 1px solid rgba(255,255,255,.09); }
+  .app[data-mode="edit"] .stage-wrap { grid-column: 1; }
+  .app[data-mode="edit"] .stage[data-device="fit"] .title, .app[data-mode="edit"] .stage[data-device="fit"] .credit { left: 418px; }
+  .app[data-mode="edit"] .stage-wrap:has(.stage:not([data-device="fit"])) { padding-left: 386px; }
+}
+.editor {
+  --ink: #F4F0E9; --muted: #9D988F; --line: rgba(255,255,255,.085); --card: rgba(255,255,255,.045);
+  --panel: rgba(255,255,255,.06); --accent: #F07A42; --on-accent: #fff; --bg1: #15171A;
+  color: var(--ink); color-scheme: dark;
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 140px), rgba(17,19,21,.84);
+  backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 30px 80px rgba(0,0,0,.38), 0 4px 14px rgba(0,0,0,.2);
+  border-right: 0;
+}
+.editor .brand { color: #fff; font-size: 24px; }
+.editor .ed-head { padding: 18px 18px 8px; }
+.editor .tabs { margin: 6px 16px 4px; padding: 4px; gap: 4px; border: 0; border-radius: 14px; background: rgba(255,255,255,.055); }
+.editor .tab { flex: 1; margin: 0; padding: 9px 6px; border: 0; border-radius: 10px; color: var(--muted); font-size: 13px; transition: background .2s, color .2s; }
+.editor .tab:hover { color: var(--ink); }
+.editor .tab.is-on { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 2px 8px rgba(0,0,0,.25); }
+.editor .pane { padding: 14px 18px 40px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.editor .pane h3 { font: 600 10.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8E897F; margin: 26px 0 12px; }
+.editor .pane h3:first-child { margin-top: 6px; }
+.editor .field > span { color: var(--muted); }
+.editor :is(input:not([type]), input[type="text"], input[type="url"], input[type="tel"], select, textarea) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.09); border-radius: 11px; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+.editor :is(input, select, textarea):focus { outline: none; border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.editor select option { background: #1C1E21; }
+.editor .btn { background: linear-gradient(135deg, #F68E51, #E0582D); border: 0; color: #fff; font-weight: 600; box-shadow: 0 6px 18px rgba(240,122,66,.32), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s, box-shadow .15s; }
+.editor .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(240,122,66,.4), inset 0 1px 0 rgba(255,255,255,.25); }
+.editor .btn.ghost { background: rgba(255,255,255,.06); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.editor .btn.ghost:hover { background: rgba(255,255,255,.1); }
+.editor .link { color: #F59A6A; text-decoration-color: rgba(245,154,106,.4); }
+.editor .icon-btn { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.1); color: var(--ink); }
+.editor .seg { background: rgba(255,255,255,.05); border-color: transparent; }
+.editor .seg button { color: var(--muted); transition: background .2s, color .2s; }
+.editor .seg button.is-on { background: #fff; color: #15171A; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.editor :is(.choice, .loc, .bld, .swatch, .pairs button) { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); transition: transform .18s, border-color .18s, background .18s; }
+.editor :is(.choice, .pairs button):hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); transform: translateY(-1px); }
+.editor :is(.choice.is-on, .swatch.is-on, .pairs button.is-on) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 22px rgba(240,122,66,.18); }
+.editor .loc.is-sel { border-color: var(--accent); }
+.editor .loc-actions button:hover { background: rgba(255,255,255,.08); }
+.editor .results { background: #1D1F22; }
+.editor .toggle input, .editor input[type="range"] { accent-color: var(--accent); }
+.editor .pro-tag { color: #F59A6A; }
+.editor .ce-targets button.is-on { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.12); }
+.editor .ce-targets button.is-on i { box-shadow: inset 0 0 0 1px rgba(0,0,0,.2), 0 0 0 3px #17191B, 0 0 0 5px var(--accent); }
+.editor .ce-pad canvas { box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.35); }
+.editor details.more { border-top-color: rgba(255,255,255,.08); }
+.editor .trial-bar { background: linear-gradient(135deg, rgba(240,122,66,.18), rgba(240,122,66,.06)); border-color: rgba(240,122,66,.35); }
+.editor .sheet-grip i { background: rgba(255,255,255,.25); }
+
+/* Template cards: real globe render on top, name below */
+.tpl { min-height: 0; padding: 0; gap: 0; align-content: start; background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); color: var(--ink); }
+.tpl::before { display: none; }
+.tpl .tpl-art { position: relative; display: block; aspect-ratio: 16 / 10; background: radial-gradient(120% 90% at 50% 35%, var(--tbg) 0%, var(--tbg2) 85%); overflow: hidden; }
+.tpl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+.tpl:hover img { transform: scale(1.06) rotate(-2deg); }
+.tpl .tpl-txt { display: grid; gap: 1px; padding: 9px 11px 11px; }
+.tpl b { font-size: 17px; color: var(--ink); }
+.tpl small { color: var(--muted); opacity: 1; }
+.tpl:has(img) b, .tpl:has(img) small { text-shadow: none; }
+.editor .tpl.is-on { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 26px rgba(240,122,66,.22); }
+.globes-row .choice { background: rgba(255,255,255,.035); }
+
+@media (min-width: 821px) { .app[data-mode="edit"] .stage[data-device="fit"] .rail { left: calc(50% + 193px); max-width: min(760px, 100% - 580px); } }
