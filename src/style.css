@@ -354,3 +354,26 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 /* A custom card colour wins over the card finish (the paper grain stays). */
 .app[data-card-custom] :is(.mk-card, .mk-live, .mk-glyph) { background-color: var(--card); color: var(--card-ink); }
 .app[data-card-custom] .mk-card :is(small, span) { color: inherit; }
+
+/* Colour palettes and picker */
+.combos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.combos button { height: 30px; border-radius: 8px; border: 1px solid var(--line); padding: 0; overflow: hidden; display: grid; grid-template-columns: 2fr 1fr 1fr; cursor: pointer; }
+.combos button i { display: block; }
+.combos button:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0,0,0,.12); }
+.cp-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--c, #fff); padding: 0; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.cp-btn:hover { transform: scale(1.06); }
+.cp { position: fixed; z-index: 100; width: 248px; padding: 12px; border-radius: 14px; background: #fff; color: #1F2420; box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 18px 48px rgba(20,18,15,.28); display: grid; gap: 10px; font: 12px/1.3 Inter, system-ui, sans-serif; }
+.cp[hidden] { display: none; }
+.cp-sv { position: relative; height: 150px; border-radius: 9px; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--hue)); cursor: crosshair; touch-action: none; }
+.cp-hue { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); cursor: ew-resize; touch-action: none; }
+.cp-knob { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.25); pointer-events: none; }
+.cp-hue .cp-knob { top: 50%; }
+.cp-row { display: flex; gap: 8px; align-items: center; }
+.cp-now { width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(0,0,0,.1); flex: none; }
+.cp-hex { flex: 1; height: 30px; font: 500 13px ui-monospace, monospace; text-transform: uppercase; border: 1px solid rgba(0,0,0,.14); border-radius: 7px; padding: 0 8px; background: #fff; color: #1F2420; }
+.cp-eye { width: 30px; height: 30px; border-radius: 7px; border: 1px solid rgba(0,0,0,.14); background: #fff; cursor: pointer; font-size: 15px; padding: 0; color: #1F2420; }
+.cp-label { font-size: 11px; font-weight: 600; color: #8A7F70; letter-spacing: .04em; margin-bottom: -4px; }
+.cp-sw { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.cp-sw button { aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); background: var(--c); padding: 0; cursor: pointer; }
+.cp-sw button:hover { transform: scale(1.12); }
+.cp-sv:focus-visible, .cp-hue:focus-visible { outline: 2px solid #A9573A; outline-offset: 2px; }

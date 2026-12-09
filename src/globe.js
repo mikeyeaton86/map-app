@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Spin } from './spin.js';
+import { MotionBlur } from './blur.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
@@ -59,6 +60,9 @@ export class Globe {
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.07, enablePan: false, minDistance: 1.32, maxDistance: 6, rotateSpeed: 0.5, zoomSpeed: 0.7, enableRotate: false, enableZoom: false });
     // On the globe, rotation and zoom are handled by Spin (grab, fling, inertia); OrbitControls only pans the flat map.
     this.spin = new Spin(this);
+    this.blur = new MotionBlur(this.renderer);
+    this.motionBlur = true;
+    this._pc = new THREE.Vector3();
     this.controls.addEventListener('start', () => { this.userActive = true; this.flight = null; });
     this.controls.addEventListener('end', () => { this.userActive = false; this.idleSince = performance.now(); });
     this.idleSince = performance.now();
@@ -542,6 +546,11 @@ export class Globe {
     }
     for (const fn of this.listeners) fn(now, dt);
     this.renderer.render(this.scene, this.camera);
+    // Motion blur while the globe turns: how far the view swung this frame.
+    const cp = this.camera.position, pc = this._pc;
+    const motion = this.flat || !this.motionBlur || this.reduced || !pc.lengthSq() ? 0 : cp.angleTo(pc) * Math.max(0.6, 2.2 / cp.length()) + Math.abs(cp.length() - pc.length()) * 0.15;
+    pc.copy(cp);
+    if (!this.flat) this.blur.apply(this.camera, motion, dt, R);
   }
 }
 

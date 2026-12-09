@@ -127,7 +127,8 @@ export class MarkerLayer {
       it.px = x;
       it.sway += (Math.max(-26, Math.min(26, -it.vx * 2.2)) - it.sway) * 0.12;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
-      n.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(3)})`;
+      const skew = Math.max(-9, Math.min(9, -it.vx * 0.35)), stretch = 1 + Math.min(0.08, Math.abs(it.vx) * 0.004);
+      n.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(3)}) skewX(${skew.toFixed(2)}deg) scaleX(${stretch.toFixed(3)})`;
       n.style.opacity = (vis * grow).toFixed(3);
       n.style.zIndex = sel ? 9999 : String(1000 - rank);
       if (it.style === 'tether') {

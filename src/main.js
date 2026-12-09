@@ -7,6 +7,7 @@ import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
 import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
 import { STYLES, STYLE_MAP, FONTS, customise } from './styles.js';
+import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
 
 const BASE = './';
@@ -97,6 +98,7 @@ function renderScene() {
   globe.setProjection(proj === 'flat');
   app.dataset.projection = proj;
   globe.setRoutes(S.locations, S.routes, pal().accent);
+  globe.blur.setTint(pal().accent);
   globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
   layer.set(S.locations.map(shown), styleFor, selected);
   layer.size = S.markerSize;
@@ -471,20 +473,37 @@ $('#routeStyle').addEventListener('click', (e) => { const b = e.target.closest('
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
 // Customise: every colour and font, on every plan.
 for (const id of ['#fontDisplay', '#fontBody']) $(id).innerHTML = FONTS.map((f) => `<option value="${f.key}" style="font-family:${f.css}">${f.name}</option>`).join('');
-$('#custom').addEventListener('input', (e) => {
-  const c = e.target.dataset.c, f = e.target.dataset.f;
-  if (!c && !f) return;
-  S.custom = { ...(S.custom || {}), [c || f]: e.target.value };
-  if (c === 'accent') S.accent = null;
-  save(); applyTheme(); syncCustom();
-  clearTimeout(customT); customT = setTimeout(() => { renderScene(); updateEmbed(); }, 220);
-});
 let customT;
+function setCustom(patch) {
+  S.custom = { ...(S.custom || {}), ...patch };
+  if (patch.accent) S.accent = null;
+  save(); applyTheme(); syncCustom();
+  clearTimeout(customT); customT = setTimeout(() => { renderScene(); updateEmbed(); }, 160);
+}
+$('#custom').addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) setCustom({ [f]: e.target.value }); });
+// Any colour from the spectrum, plus swatches and recent colours.
+const colourPicker = new ColorPicker();
+$('#custom').addEventListener('click', (e) => {
+  const b = e.target.closest('.cp-btn');
+  if (b) { const k = b.dataset.c; colourPicker.open(b, b.dataset.hex, (hex) => setCustom({ [k]: hex })); return; }
+  const c = e.target.closest('[data-combo]');
+  if (c) { const [bg, bg2, ink, accent, land, sea] = COMBOS[+c.dataset.combo].c; setCustom({ bg, bg2, ink, accent, land, sea, card: undefined }); }
+});
+// Ready-made colour palettes that keep the current fonts.
+const COMBOS = [
+  ['Sandstone', '#F4EFE6 #E4DACA #1F2420 #A9573A #F1E9DC #CFC3B0'], ['Midnight brass', '#14181F #0B0E13 #F2EDE4 #C9A46A #2A303A #161B22'],
+  ['Sea glass', '#EEF4F2 #D3E3DF #1D3330 #3E8C7E #F7F5EE #A7CBC3'], ['Rosé', '#FBF1EE #F0DAD4 #3A2226 #C25B6E #FCF4F1 #E5C4BE'],
+  ['Forest', '#E9EDE4 #D2DACB #1D2A20 #4F7A4A #F2F3EC #B9C7B3'], ['Ink & cobalt', '#F7F7F5 #E6E7EA #15171C #2F55D4 #FFFFFF #D5DAE4'],
+  ['Saffron', '#FFF6E5 #F7E3BC #2E2212 #D98E04 #FFF9EE #EBD3A2'], ['Plum night', '#1E1626 #120C18 #F1E9F5 #B28AE0 #33283D #1A1320'],
+  ['Arctic', '#F2F6FA #DCE6EF #17232E #5A8DB8 #FFFFFF #C3D4E3'], ['Desert dusk', '#F6E7DA #E8CDB6 #3A2318 #C8693C #F8EADC #DDB79B'],
+  ['Mono', '#FFFFFF #EDEDED #111111 #111111 #FFFFFF #DDDDDD'], ['Emerald night', '#0F2420 #08150F #EAF2EC #3FB58A #1C3A33 #0C1C18'],
+].map(([name, cs]) => ({ name, c: cs.split(' ') }));
+$('#combos').innerHTML = COMBOS.map((p, i) => `<button type="button" data-combo="${i}" title="${p.name}" aria-label="${p.name} palette"><i style="background:${p.c[0]}"></i><i style="background:${p.c[3]}"></i><i style="background:${p.c[5]}"></i></button>`).join('');
 $('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); syncCustom(); updateEmbed(); };
 function syncCustom() {
   const p = pal(), c = S.custom || {};
   const now = { bg: p.bg[0], bg2: p.bg[1], ink: p.ink, accent: p.accent, card: p.card, land: p.land, sea: p.sea };
-  for (const el of $$('#custom [data-c]')) { const k = el.dataset.c, v = /^#[0-9a-f]{6}$/i.test(now[k]) ? now[k] : '#ffffff'; if (document.activeElement !== el) el.value = v; el.parentElement.classList.toggle('is-set', !!c[k] || (k === 'accent' && !!S.accent)); }
+  for (const el of $$('#custom [data-c]')) { const k = el.dataset.c, v = /^#[0-9a-f]{6}$/i.test(now[k]) ? now[k] : '#ffffff'; el.dataset.hex = v; el.style.setProperty('--c', v); el.parentElement.classList.toggle('is-set', !!c[k] || (k === 'accent' && !!S.accent)); }
   const fontKey = (css) => FONTS.find((f) => f.css === css)?.key || 'inter';
   $('#fontDisplay').value = c.display || fontKey(p.display);
   $('#fontBody').value = c.body || fontKey(p.body);

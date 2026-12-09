@@ -51,14 +51,15 @@
       <div class="swatches" id="palettes"></div>
       <div class="custom" id="custom">
         <div class="custom-head"><h4>Your colours and fonts</h4><button class="link" id="customReset">Reset to style</button></div>
+        <div class="combos" id="combos" aria-label="Colour palettes"></div>
         <div class="colours">
-          <label><input type="color" data-c="bg"><span>Background</span></label>
-          <label><input type="color" data-c="bg2"><span>Background edge</span></label>
-          <label><input type="color" data-c="ink"><span>Text</span></label>
-          <label><input type="color" data-c="accent"><span>Accent</span></label>
-          <label><input type="color" data-c="card"><span>Cards</span></label>
-          <label><input type="color" data-c="land"><span>Land</span></label>
-          <label><input type="color" data-c="sea"><span>Sea</span></label>
+          <label><button type="button" class="cp-btn" data-c="bg"></button><span>Background</span></label>
+          <label><button type="button" class="cp-btn" data-c="bg2"></button><span>Background edge</span></label>
+          <label><button type="button" class="cp-btn" data-c="ink"></button><span>Text</span></label>
+          <label><button type="button" class="cp-btn" data-c="accent"></button><span>Accent</span></label>
+          <label><button type="button" class="cp-btn" data-c="card"></button><span>Cards</span></label>
+          <label><button type="button" class="cp-btn" data-c="land"></button><span>Land</span></label>
+          <label><button type="button" class="cp-btn" data-c="sea"></button><span>Sea</span></label>
         </div>
         <label class="field"><span>Heading font</span><select data-f="display" id="fontDisplay"></select></label>
         <label class="field"><span>Body font</span><select data-f="body" id="fontBody"></select></label>
