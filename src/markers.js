@@ -134,20 +134,15 @@ export class MarkerLayer {
       const target = Math.max(-22, Math.min(22, -(it.spd || 0) * 0.03));
       it.sway += (target - it.sway) * ks;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
-      const skew = Math.max(-5, Math.min(5, -(it.spd || 0) * 0.004));
-      n.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)}) skewX(${skew.toFixed(2)}deg)`;
+      // Swing the whole marker like a pendulum around its pin. Rotation runs on the GPU compositor,
+      // so the card never re-lays out or repaints while the globe turns (the old sway moved `left`).
+      const rot = (it.style === 'tether' ? it.sway * 0.32 : it.sway * 0.12).toFixed(2);
+      const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${rot}deg) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)})`;
+      if (it._tf !== tf) { n.style.transform = tf; it._tf = tf; }
       // Only touch the DOM when a value actually changes.
-      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 100) * 2 + (it.compact ? 0 : 1));
+      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 12) * 2 + (it.compact ? 0 : 1));
       if (it._op !== op) { n.style.opacity = op; it._op = op; }
       if (it._zi !== zi) { n.style.zIndex = zi; it._zi = zi; }
-      if (it.style === 'tether') {
-        const s = it.sway.toFixed(1);
-        if (it._sw !== s) {
-          it._sw = s;
-          n.style.setProperty('--sway', `${s}px`);
-          (it._path ||= n.querySelector('.mk-thread path')).setAttribute('d', `M40 90 Q ${(40 + it.sway * 0.2).toFixed(1)} 45 ${(40 + it.sway).toFixed(1)} 2`);
-        }
-      }
     });
   }
 }

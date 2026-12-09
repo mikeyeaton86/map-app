@@ -573,8 +573,10 @@ if (uOn > 0.5) {
     q.ema += (rawDt - q.ema) * 0.08;
     q.slowFor = q.ema > 1 / 48 ? q.slowFor + rawDt : 0;
     q.fastFor = q.ema < 1 / 57 && !moving ? q.fastFor + rawDt : 0;
-    if (q.slowFor > 0.6 && this.dpr > 1) { this.setDpr(Math.max(1, this.dpr - 0.25)); q.slowFor = 0; }
-    else if (q.slowFor > 0.6 && this.dpr <= 1) { this.blurOff = true; q.slowFor = 0; }
+    // Never resize the canvas mid-gesture (that hitches): while moving, shed motion blur first and
+    // queue the resolution drop for the moment the globe comes to rest.
+    if (q.slowFor > 0.6) { if (moving && !this.blurOff) this.blurOff = true; else q.dropDpr = true; q.slowFor = 0; }
+    if (q.dropDpr && !moving) { q.dropDpr = false; if (this.dpr > 1) this.setDpr(Math.max(1, this.dpr - 0.25)); }
     else if (q.fastFor > 4 && !moving && this.dpr < this.maxDpr) { this.setDpr(Math.min(this.maxDpr, this.dpr + 0.25)); q.fastFor = 0; }
   }
   setDpr(d) { this.dpr = d; this.renderer.setPixelRatio(d); this.resize(); }
