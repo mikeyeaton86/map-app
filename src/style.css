@@ -530,5 +530,8 @@ details.more[open] summary::after { transform: rotate(45deg); }
 }
 
 /* Cards fold to a dot and back with a soft transition instead of popping. */
-.mk > :not(.mk-dot) { transition: opacity .28s ease, transform .32s cubic-bezier(.2,.8,.2,1); }
+.mk > :not(.mk-dot) { transition: opacity .9s ease, transform 1.1s cubic-bezier(.16,1,.3,1), box-shadow .6s; }
+/* Zoomed out and moving: cards melt into their pins, then bloom back slowly when the globe settles. */
+.mk-layer.is-drift .mk > :not(.mk-dot) { opacity: 0; transform: translateY(10px) scale(.92); pointer-events: none !important; transition: opacity .5s ease, transform .6s ease; }
+.mk-layer.is-drift .mk .mk-dot { transform: scale(1.15); }
 .mk .mk-dot { transition: transform .25s ease, background .25s; }

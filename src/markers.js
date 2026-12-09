@@ -130,6 +130,14 @@ export class MarkerLayer {
     list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || a.it.i - b.it.i);
     // While the globe turns, wait longer before folding or opening, so cards don't blink mid-spin.
     const moving = g.userActive || g.spin?.dragging || g.spin?.coasting;
+    // Dreamy mode when zoomed out: while the globe is really moving (faster than the idle drift),
+    // cards melt into their pins and bloom back once it has settled. Up close, cards stay put.
+    const cp = g.camera.position, pc = (this._cp ||= cp.clone());
+    const sp = dt > 0 ? cp.angleTo(pc) / dt : 0; pc.copy(cp);
+    const busy = !g.flat && dist > 2.35 && (sp > 0.09 || g.spin?.dragging);
+    this.calmT = busy ? 0 : (this.calmT || 0) + dt;
+    const drift = busy || this.calmT < 0.35;
+    if (drift !== this.drift) { this.drift = drift; this.el.classList.toggle('is-drift', drift); }
     const hit = (bx) => placed.some((q) => bx.l < q.r && bx.r > q.l && bx.t < q.b && bx.b > q.t);
     const box3 = this.box3 ||= new THREE.Box3(), cv = this.cv ||= new THREE.Vector3();
     list.forEach(({ it, x, y, f }) => {
@@ -165,7 +173,7 @@ export class MarkerLayer {
       // and wait a moment either way so markers don't flicker while the globe turns.
       const gap = it.compact ? 12 : 4;
       const clash = !sel && hit({ l: test.l - gap, r: test.r + gap, t: test.t - gap, b: test.b + gap });
-      if (clash !== !!it.compact) {
+      if (clash !== !!it.compact && !drift) {
         it.flipT = (it.flipT || 0) + dt;
         if (it.flipT > (it.compact ? 0.35 : 0.12) * (moving ? 2 : 1)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
       } else it.flipT = 0;

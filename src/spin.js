@@ -102,8 +102,8 @@ export class Spin {
       const dt = (b.t - a.t) / 1000;
       // Softer, capped fling; slower still when zoomed in, so a flick never sends things racing.
       const alt = clamp((this.r - 1) / 2, 0.25, 1);
-      this.vlon = clamp(((b.lon - a.lon) / dt) * 0.4, -1.6 * alt, 1.6 * alt);
-      this.vlat = clamp(((b.lat - a.lat) / dt) * 0.4, -0.7 * alt, 0.7 * alt);
+      this.vlon = clamp(((b.lon - a.lon) / dt) * 0.3, -1.1 * alt, 1.1 * alt);
+      this.vlat = clamp(((b.lat - a.lat) / dt) * 0.3, -0.5 * alt, 0.5 * alt);
     }
     this.coasting = Math.abs(this.vlon) + Math.abs(this.vlat) > 0.02;
     if (!this.coasting) this.rest(performance.now());
@@ -134,21 +134,22 @@ export class Spin {
       if (this.coasting) {
         this.tlon += this.vlon * dt; this.tlat += this.vlat * dt;
         // Long, gentle spin-down on longitude; latitude settles faster so the globe stays upright.
-        this.vlon *= Math.exp(-dt / (g.reduced ? 0.3 : 0.6));
-        this.vlat *= Math.exp(-dt / 0.35);
+        this.vlon *= Math.exp(-dt / (g.reduced ? 0.3 : 1.6));
+        this.vlat *= Math.exp(-dt / 0.6);
         if (Math.abs(this.vlon) < 0.012 && Math.abs(this.vlat) < 0.012) { this.vlon = this.vlat = 0; this.rest(now); }
       }
       if (Math.abs(this.tlat) > LAT_MAX) { this.tlat += (Math.sign(this.tlat) * LAT_MAX - this.tlat) * (1 - Math.exp(-dt * 9)); this.vlat = 0; }
       if (g.autoRotate && !g.userActive && !g.reduced) {
         const ramp = smooth((now - g.idleSince - 2500) / 2200);
-        if (ramp > 0) this.tlon += 0.05 * ramp * dt;
+        if (ramp > 0) this.tlon += 0.035 * ramp * dt;
       }
     }
-    const k = 1 - Math.exp(-dt * (this.dragging ? 24 : 16));
+    // Dreamy pacing: the globe floats a beat behind the finger and eases into place, never snaps.
+    const k = 1 - Math.exp(-dt * (this.dragging ? 8 : 4.5));
     const plon = this.lon, plat = this.lat;
     this.lon += (this.tlon - this.lon) * k;
     this.lat += (this.tlat - this.lat) * k;
-    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 9));
+    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 3.5));
     // Fast spins pull the camera back a touch, like the globe lifts away, then it settles in.
     if (dt > 0) this.speed += (Math.hypot((this.lon - plon) * Math.cos(this.lat), this.lat - plat) / dt - this.speed) * (1 - Math.exp(-dt * 8));
     // Only when zoomed out: close in, even a small pull-back reads as a big lurch.
