@@ -118,7 +118,7 @@ export class Spin {
     if (!this.dragging && !this.coasting) this.sync(true);
     if (this.g.flight) this.g.flight = null;
     const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * 0.0016), MIN_R, MAX_R);
+    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * 0.0028), MIN_R, MAX_R);
   }
 
   /** Zoom by a factor on altitude, eased (used by the + / − buttons). */
@@ -165,7 +165,7 @@ export class Spin {
     const plon = this.lon, plat = this.lat;
     this.lon += (this.tlon - this.lon) * k;
     this.lat += (this.tlat - this.lat) * k;
-    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 3.5));
+    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 6));
     // Fast spins pull the camera back a touch, like the globe lifts away, then it settles in.
     if (dt > 0) this.speed += (Math.hypot((this.lon - plon) * Math.cos(this.lat), this.lat - plat) / dt - this.speed) * (1 - Math.exp(-dt * 8));
     // Only when zoomed out: close in, even a small pull-back reads as a big lurch.

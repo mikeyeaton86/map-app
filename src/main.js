@@ -258,7 +258,7 @@ $('#zIn').onclick = () => zoom(0.8); $('#zOut').onclick = () => zoom(1.25);
 function zoom(k) {
   const c = globe.centerLL();
   if (globe.flat) { globe.flyTo(c.lat, c.lon, 1 + Math.min(5.4, Math.max(0.25, (globe.dist() - 1) * k))); return; }
-  globe.spin.zoomBy(k < 1 ? 0.62 : 1.6);
+  globe.spin.zoomBy(k < 1 ? 0.5 : 2);
 }
 $('#spin').onclick = () => { S.autoRotate = !S.autoRotate; $('#autoRotate').checked = S.autoRotate; save(); renderScene(); };
 
