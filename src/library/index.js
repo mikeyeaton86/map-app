@@ -4,8 +4,17 @@
 //   m:<id>                             your own glTF model (see custom.js)
 import * as THREE from 'three';
 import { Kit, PALETTE } from './kit.js';
-import { LANDMARKS, CITY_LANDMARKS } from './landmarks.js';
-import { GENERIC, CATEGORIES } from './generic.js';
+import { LANDMARKS as L1, CITY_LANDMARKS as C1 } from './landmarks.js';
+import { LANDMARKS2, CITY_LANDMARKS2 } from './landmarks2.js';
+import { GENERIC as G1, CATEGORIES as CAT1 } from './generic.js';
+import { GENERIC2, CATEGORIES2 } from './generic2.js';
+
+const LANDMARKS = { ...L1, ...LANDMARKS2 };
+const GENERIC = { ...G1, ...GENERIC2 };
+const CATEGORIES = [...CAT1, ...CATEGORIES2.filter((c) => !CAT1.includes(c))];
+const CITY_LANDMARKS = { ...C1 };
+for (const [c, ids] of Object.entries(CITY_LANDMARKS2)) CITY_LANDMARKS[c] = [...new Set([...(CITY_LANDMARKS[c] || []), ...ids])].filter((id) => LANDMARKS[id]);
+for (const c of Object.keys(CITY_LANDMARKS)) { CITY_LANDMARKS[c] = CITY_LANDMARKS[c].filter((id) => LANDMARKS[id]); if (!CITY_LANDMARKS[c].length) delete CITY_LANDMARKS[c]; }
 
 export { LANDMARKS, CITY_LANDMARKS, GENERIC, CATEGORIES, PALETTE };
 export const VARIANTS = 4;
