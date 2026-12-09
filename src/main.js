@@ -103,6 +103,7 @@ function applyTheme() {
   const cc = S.custom?.card;
   app.toggleAttribute('data-card-custom', !!cc);
   if (cc) { const [R, G, B] = [1, 3, 5].map((i) => parseInt(cc.slice(i, i + 2), 16)); r.setProperty('--card-ink', (0.299 * R + 0.587 * G + 0.114 * B) / 255 < 0.55 ? '#F4EFE6' : '#16181B'); }
+  applyCardColour();
   app.dataset.plan = isPro() ? 'pro' : 'lite';
   $('#madeWith').hidden = S.plan !== 'lite';
   $('#trialBar').hidden = $('#trialPill').hidden = !trying;
@@ -620,6 +621,24 @@ function syncOpSlider() {
 $('#csOp input').addEventListener('pointerdown', () => { if (!isPro()) startTrial(); });
 $('#csOp input').addEventListener('input', (e) => setOpacity(ceTarget, +e.target.value / 100));
 $('#csOp input').addEventListener('change', () => { save(); updateEmbed(); });
+
+/** Card finish colour (Pro): tints whichever finish is picked; Gradient uses a second colour. */
+const FINISH_BASE = { paper: '#FBF6EC', card: '#FFFFFF', frosted: '#FFFFFF', ink: '#16181B', tint: '#FFFFFF' };
+function cardCols() {
+  const on = isPro() && S.cardColour, a = on ? S.cardColour.a : null, b = on ? S.cardColour.b : null;
+  return { a: a || FINISH_BASE[S.finish] || '#FFFFFF', b: b || '#F1D2BE', set: !!(a || b) };
+}
+function applyCardColour() {
+  const c = cardCols(), r = app.style;
+  app.toggleAttribute('data-fc', c.set);
+  r.setProperty('--fc', c.a); r.setProperty('--fc2', c.b);
+  r.setProperty('--fc-ink', lum(S.finish === 'tint' ? mixHex(c.a, c.b, 0.75) : c.a) < 0.55 && S.finish !== 'frosted' ? '#F4EFE6' : '#16181B');
+  if ($('#fcA')) { $('#fcA').style.background = c.a; $('#fcB').style.background = c.b; $('#fcB').hidden = S.finish !== 'tint'; $('#fcReset').hidden = !c.set; }
+}
+const fcSet = (patch) => { S.cardColour = { ...(S.cardColour || {}), ...patch }; save(); applyCardColour(); updateEmbed(); };
+$('#fcA').onclick = (e) => { if (!isPro()) startTrial(); colourPicker.open(e.currentTarget, cardCols().a, (hex) => fcSet({ a: hex })); };
+$('#fcB').onclick = (e) => { if (!isPro()) startTrial(); colourPicker.open(e.currentTarget, cardCols().b, (hex) => fcSet({ b: hex })); };
+$('#fcReset').onclick = () => { S.cardColour = null; save(); applyCardColour(); updateEmbed(); };
 
 /** Outline terrain line colour: Pro picks a colour or a two-colour gradient; Lite gets the default. */
 function outlineCols() {

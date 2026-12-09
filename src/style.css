@@ -203,7 +203,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 [data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(150deg, rgba(255,255,255,.55), rgba(255,255,255,.18) 60%, rgba(255,255,255,.32)); backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,.75); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 26px rgba(20,30,40,.18); color: #101418; }
 [data-finish="ink"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: #16181B; color: #F2EFE9; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 12px 28px rgba(0,0,0,.4); }
 [data-finish="ink"] .mk-cap small { color: #A9A59E; }
-[data-finish="tint"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(160deg, #fff 18%, color-mix(in srgb, var(--accent) 55%, #fff) 100%); color: #16181B; box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 12px 28px color-mix(in srgb, var(--accent) 35%, rgba(20,18,15,.25)); }
+[data-finish="tint"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(160deg, #fff 18%, #F1D2BE 100%); color: #16181B; box-shadow: 0 1px 1px rgba(0,0,0,.06), 0 12px 28px rgba(120,70,40,.22); }
 [data-finish] .mk-cap small { color: inherit; opacity: .62; }
 
 /* Tethered card */
@@ -668,9 +668,22 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 #finishes [data-v="card"]::before { background: #fff; }
 #finishes [data-v="frosted"]::before { background: linear-gradient(150deg, rgba(255,255,255,.6), rgba(255,255,255,.15)); border: 1px solid rgba(255,255,255,.7); }
 #finishes [data-v="ink"]::before { background: #16181B; border: 1px solid rgba(255,255,255,.15); }
-#finishes [data-v="tint"]::before { background: linear-gradient(160deg, #fff 18%, color-mix(in srgb, #F07A42 60%, #fff)); }
+#finishes [data-v="tint"]::before { background: linear-gradient(160deg, #fff 18%, #F1D2BE); }
 /* Building picker: large live preview of the chosen building */
 .pk-cur img.pk-big { width: 168px; height: 168px; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #fff, #ece7de); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); transition: opacity .2s; flex: none; }
 .pk-cur { gap: 16px; }
 .pk-refine { gap: 20px; }
 @media (max-width: 640px) { .pk-cur img.pk-big { width: 128px; height: 128px; } }
+
+/* Card finish colour (Pro): same finish character, in the customer's colour */
+.fc-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.fc-row > span { flex: 1; font-size: 12px; color: var(--muted); }
+.fc-row .ol-sw { width: 30px; height: 30px; }
+[data-fc] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { color: var(--fc-ink); }
+[data-fc] .mk-cap small { color: inherit; }
+[data-fc][data-finish="paper"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background-color: var(--fc); }
+[data-fc][data-finish="card"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: var(--fc); }
+[data-fc][data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(150deg, color-mix(in srgb, var(--fc) 60%, transparent), color-mix(in srgb, var(--fc) 22%, transparent) 60%, color-mix(in srgb, var(--fc) 38%, transparent)); border-color: color-mix(in srgb, var(--fc) 70%, white); }
+[data-fc][data-finish="ink"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: var(--fc); }
+[data-fc][data-finish="tint"] :is(.mk-card, .mk-live, .mk-glyph, .mk-text:not(.look-plain), .mk-tip) { background: linear-gradient(160deg, var(--fc) 18%, var(--fc2) 100%); }
+.ce-targets [data-t] span { white-space: nowrap; font-size: 11.5px; }
