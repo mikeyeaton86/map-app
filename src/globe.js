@@ -79,7 +79,7 @@ export class Globe {
     // Live recolouring: earth and water colours are shader uniforms over a land mask, so they change
     // instantly (no repaint) while you swipe through the colour engine.
     this.rc = {
-      uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 },
+      uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 }, uLift: { value: 1 },
       uLandD: { value: new THREE.Vector3() }, uSeaD: { value: new THREE.Vector3() },
       uLandTo: { value: new THREE.Color() }, uSeaTo: { value: new THREE.Color() }, uLandAmt: { value: 0 }, uSeaAmt: { value: 0 },
     };
@@ -310,12 +310,17 @@ export class Globe {
       Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-uniform sampler2D uMask; uniform float uOn, uSat, uLandAmt, uSeaAmt; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo; uniform vec4 uRect;`)
+uniform sampler2D uMask; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo; uniform vec4 uRect;`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 if (uOn > 0.5) {
   float lm = smoothstep(0.3, 0.7, texture2D(uMask, uRect.xy + vMapUv * uRect.zw).r);
   if (uSat > 0.5) {
+    // Lighter, softer satellite: open up the midtones and lift the deep navy ocean toward a calm blue.
+    vec3 g0 = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 - 0.3 * uLift));
+    float l0 = dot(g0, vec3(0.2126, 0.7152, 0.0722));
+    vec3 seaLift = mix(g0, vec3(0.15, 0.35, 0.56) * (0.75 + l0 * 1.6), 0.55 * uLift);
+    diffuseColor.rgb = mix(seaLift, g0 * (1.0 + 0.12 * uLift), lm);
     float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     vec3 c = mix(diffuseColor.rgb, uSeaTo * clamp(0.5 + l * 3.2, 0.0, 1.7), uSeaAmt * (1.0 - lm));
     diffuseColor.rgb = mix(c, uLandTo * clamp(0.3 + l * 2.6, 0.0, 1.9), uLandAmt * lm);
@@ -338,7 +343,7 @@ if (uOn > 0.5) {
     rc.uLandTo.value.set(land); rc.uSeaTo.value.set(sea);
     rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
     rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
-    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea ? 1 : 0) : (rc.uLandD.value.lengthSq() + rc.uSeaD.value.lengthSq() > 1e-7 ? 1 : 0);
+    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.lengthSq() + rc.uSeaD.value.lengthSq() > 1e-7 ? 1 : 0);
   }
 
   async landMask() {
