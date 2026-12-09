@@ -21,7 +21,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
-    ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'terrafold', globe: 'satellite', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
+    ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
     : structuredClone(PRESETS[name]);
   return { ...DEFAULTS, preset: name, ...p, locations: p.locations.map((l) => ({ id: uid(), style: null, glyph: '★', ...l })) };
 }
@@ -30,7 +30,14 @@ function load() {
     const q = new URLSearchParams(location.search).get('config');
     if (q) return { ...DEFAULTS, ...JSON.parse(decodeURIComponent(escape(atob(q.replace(/-/g, '+').replace(/_/g, '/'))))) };
   } catch (e) { console.warn('Bad config param', e); }
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.locations) return { ...DEFAULTS, ...s }; } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s?.locations) {
+      // Plaster is now the default look: move maps still on the old untouched default over to it once.
+      if (!s.v && s.globe === 'satellite' && s.palette === 'terrafold') { s.globe = 'relief'; s.palette = 'nordic'; }
+      return { ...DEFAULTS, ...s, v: 2 };
+    }
+  } catch {}
   return fromPreset('tour');
 }
 let S = load();
@@ -296,7 +303,7 @@ $('#locList').addEventListener('click', (e) => {
   if (act === 'down' && i < S.locations.length - 1) [S.locations[i + 1], S.locations[i]] = [S.locations[i], S.locations[i + 1]];
   save(); renderList($('.loc.is-open')?.dataset.id); renderScene(); updateEmbed();
 });
-$('#locList').addEventListener('input', (e) => {
+const onLocEdit = (e) => {
   const k = e.target.dataset.k; if (!k) return;
   const l = S.locations.find((x) => x.id === e.target.closest('.loc').dataset.id);
   if (k === 'pos') { const m = e.target.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/); if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return; l.lat = +m[1]; l.lon = +m[2]; }
@@ -305,7 +312,10 @@ $('#locList').addEventListener('input', (e) => {
   save();
   clearTimeout(e.target._t);
   e.target._t = setTimeout(() => { renderScene(); const li = e.target.closest('.loc'); $('.loc-name b', li).textContent = l.name; $('.loc-name small', li).textContent = [l.city, l.date].filter(Boolean).join(' · '); $('.loc-row img', li).src = mediaFor(shown(l)).photo; updateEmbed(); }, e.target.tagName === 'SELECT' ? 0 : 350);
-});
+};
+$('#locList').addEventListener('input', onLocEdit);
+// iPad Safari sends only `change` for some selects.
+$('#locList').addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') onLocEdit(e); });
 $('#locList').addEventListener('change', async (e) => {
   const kind = e.target.dataset.up; if (!kind || !e.target.files[0]) return;
   const f = e.target.files[0], l = S.locations.find((x) => x.id === e.target.closest('.loc').dataset.id);
@@ -448,6 +458,8 @@ function choiceGroup(el, entries, key, render) {
 function set(path, v) {
   const [a, b] = path.split('.');
   if (b) S[a][b] = v; else S[a] = v;
+  // Picking a map-wide marker style restyles every location, including ones given their own style.
+  if (path === 'markerStyle') S.locations.forEach((l) => { l.style = null; });
   save(); syncControls(); renderScene(); updateEmbed();
 }
 // A few classy templates. Each sets the whole look; every part can still be changed afterwards.
@@ -600,7 +612,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
-  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', S.markerStyle); on('#finishes', S.finish);
+  $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish);
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#device', stage.dataset.device);
   syncCustom();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
