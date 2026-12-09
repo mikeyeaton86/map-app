@@ -89,6 +89,7 @@ export class Globe {
       uLandTo: { value: new THREE.Color() }, uSeaTo: { value: new THREE.Color() }, uLandAmt: { value: 0 }, uSeaAmt: { value: 0 },
       // Outline terrain: a separate line mask, coloured live (solid, or a two-colour gradient).
       uLines: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, uLineOn: { value: 0 }, uLineGrad: { value: 0 },
+      uLandA: { value: 1 }, uSeaA: { value: 1 },
       uLineA: { value: new THREE.Color('#5B86A3') }, uLineB: { value: new THREE.Color('#C9677E') },
     };
     this.rc.uLines.value.needsUpdate = true;
@@ -396,7 +397,7 @@ export class Globe {
       Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;`)
+uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad, uLandA, uSeaA; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;`)
         .replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef USE_MAP
 if (uOn > 0.5) {
@@ -415,8 +416,15 @@ if (uOn > 0.5) {
     diffuseColor.rgb = max(diffuseColor.rgb * mix(uSeaD, uLandD, lm), 0.0);
   }
 }
+float fillA = 1.0;
+if (uLandA < 0.999 || uSeaA < 0.999) {
+  float lmA = smoothstep(0.3, 0.7, texture2D(uMask, uRect.xy + vMapUv * uRect.zw).r);
+  fillA = mix(uSeaA, uLandA, lmA);
+  diffuseColor.a *= fillA;
+}
 if (uLineOn > 0.5) {
   float ln = texture2D(uLines, vMapUv).r;
+  diffuseColor.a = max(diffuseColor.a, clamp(ln * 1.3, 0.0, 1.0));
   // Gradient repeats twice round the globe and once pole to pole, so it meets itself at the date line.
   float gt = 0.5 + 0.5 * sin(vMapUv.x * 12.566371 + vMapUv.y * 3.14159 * 1.5);
   vec3 lc = mix(uLineA, uLineB, gt * uLineGrad);
@@ -438,6 +446,15 @@ if (uLineOn > 0.5) {
     rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
     rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
     rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.distanceToSquared(ONE) + rc.uSeaD.value.distanceToSquared(ONE) > 1e-7 ? 1 : 0);
+  }
+
+  /** Earth / water fill opacity (0..1). Below 1 the globe turns see-through; outline lines stay solid. */
+  async setFillOpacity(land, sea) {
+    const rc = this.rc;
+    if (!rc.uMask.value) { this._maskP ||= this.landMask(); rc.uMask.value = await this._maskP; }
+    rc.uLandA.value = land; rc.uSeaA.value = sea;
+    const see = land < 0.999 || sea < 0.999, m = this.sphere.material;
+    if (m.transparent !== see) { m.transparent = see; m.depthWrite = !see; m.needsUpdate = true; }
   }
 
   /** Outline colour: { on, a, b, gradient }. Loads the line mask the first time it is needed. */

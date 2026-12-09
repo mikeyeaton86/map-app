@@ -648,3 +648,12 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 .tr-thumb { overflow: hidden; background: #cfd8dc; }
 .tr-thumb img { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .outline-opts { margin-top: 18px; } .outline-opts h3 { margin-top: 0; }
+
+/* Opacity slider + see-through backdrop */
+.cs-op { grid-template-columns: 46px 1fr 34px; }
+.cs-op output { font-size: 11px; opacity: .6; text-align: right; font-variant-numeric: tabular-nums; }
+.cs .cs-op input[type=range] { --track: linear-gradient(90deg, transparent, var(--c, #fff)), repeating-conic-gradient(rgba(255,255,255,.22) 0 25%, rgba(255,255,255,.04) 0 50%) 0 0 / 8px 8px; }
+.stage.is-see { background: radial-gradient(42% 46% at 50% 52%, var(--glow, transparent) 0%, transparent 100%), radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--bg1) calc(var(--bgA, 1) * 100%), transparent) 0%, color-mix(in srgb, var(--bg2) calc(var(--bgA, 1) * 100%), transparent) 78%), repeating-conic-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 0 25%, transparent 0 50%) 0 0 / 20px 20px; }
+.stage.is-see[data-bg="solid"] { background: color-mix(in srgb, var(--bg1) calc(var(--bgA, 1) * 100%), transparent), repeating-conic-gradient(color-mix(in srgb, var(--ink) 5%, transparent) 0 25%, transparent 0 50%) 0 0 / 20px 20px; }
+.app[data-mode="embed"] .stage.is-see { background: radial-gradient(120% 90% at 50% 38%, color-mix(in srgb, var(--bg1) calc(var(--bgA, 1) * 100%), transparent) 0%, color-mix(in srgb, var(--bg2) calc(var(--bgA, 1) * 100%), transparent) 78%); }
+.app[data-mode="embed"] .stage-wrap:has(.stage.is-see) { background: transparent; }

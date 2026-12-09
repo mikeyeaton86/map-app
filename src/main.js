@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', outline: { gradient: false, a: null, b: null }, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -582,7 +582,42 @@ function applyColours() {
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
   applyOutline();
+  applyOpacity();
 }
+/** Fill opacity per element (0..1). Earth and Water are kept per terrain, so Outline starts as lines
+ *  only (both at 0) while Flat and Landscape stay solid; Backdrop is one value for the map. */
+const OP_DEFAULT = { outline: { land: 0, sea: 0 } };
+function opacity() {
+  const t = surface(), o = (isPro() && S.opacity) || {};
+  return { land: 1, sea: 1, ...OP_DEFAULT[t], ...(o[t] || {}), bg: o.bg ?? 1 };
+}
+function setOpacity(k, v) {
+  const o = (S.opacity ||= {});
+  if (k === 'bg') o.bg = v; else o[surface()] = { ...(o[surface()] || {}), [k]: v };
+  applyOpacity();
+}
+function applyOpacity() {
+  const op = opacity();
+  globe.setFillOpacity(op.land, op.sea);
+  app.style.setProperty('--bgA', String(op.bg));
+  stage.classList.toggle('is-see', op.bg < 1);
+  // In an embed, a see-through backdrop lets the host page show through.
+  if (app.dataset.mode === 'embed' && op.bg < 1) { document.documentElement.style.background = 'transparent'; document.body.style.background = 'transparent'; }
+  syncOpSlider();
+}
+function syncOpSlider() {
+  const row = $('#csOp'), k = ceTarget; if (!row) return;
+  row.hidden = k === 'accent';
+  if (k === 'accent') return;
+  const v = Math.round(opacity()[k] * 100);
+  if (document.activeElement !== $('input', row)) $('input', row).value = v;
+  $('#csOpVal').textContent = `${v}%`;
+  row.style.setProperty('--op', `${v}%`);
+}
+$('#csOp input').addEventListener('pointerdown', () => { if (!isPro()) startTrial(); });
+$('#csOp input').addEventListener('input', (e) => setOpacity(ceTarget, +e.target.value / 100));
+$('#csOp input').addEventListener('change', () => { save(); updateEmbed(); });
+
 /** Outline terrain line colour: Pro picks a colour or a two-colour gradient; Lite gets the default. */
 function outlineCols() {
   const p = pal(), o = (isPro() && S.outline) || {};
@@ -693,6 +728,7 @@ function syncCustom(animate = false) {
   const now = { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent };
   for (const b of $$('.ce-targets [data-t]')) { const k = b.dataset.t; b.classList.toggle('is-on', k === ceTarget); b.setAttribute('aria-selected', k === ceTarget); $('i', b).style.background = now[k]; }
   if (!$('#cSliders').classList.contains('is-sliding')) csTo(now[ceTarget], animate);
+  syncOpSlider();
   const fk = (css) => FONTS.find((f) => f.css === css)?.key;
   const d = c.display || fk(p.display), bd = c.body || fk(p.body);
   $$('#pairs [data-pair]').forEach((b) => { const pr = PAIRS[+b.dataset.pair]; b.classList.toggle('is-on', pr.d === d && pr.b === bd); });
