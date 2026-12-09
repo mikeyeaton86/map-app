@@ -150,3 +150,21 @@ export const PRESET_NAMES = {
   offices: 'Company offices', wedding: 'Wedding weekend', franchise: 'Retail franchise', campus: 'University campuses',
   wineries: 'Wineries and estates', museums: 'Museums and galleries',
 };
+
+// Each sample's colours and type suit its industry. Colours show on Pro (Lite keeps Light/Dark);
+// fonts show on every plan.
+export const SCHEMES = {
+  tour: { mode: 'dark', finish: 'tint', cardColour: { a: '#FF4D9D', b: '#7B3CFF' }, custom: { bg: '#24124A', bg2: '#08040F', ink: '#FBF3FF', accent: '#FF4D9D', card: '#1E1238', land: '#5A45A8', sea: '#140C2C', display: 'unbounded', body: 'outfit' } },
+  hotels: { mode: 'light', finish: 'paper', custom: { bg: '#F7F3EC', bg2: '#E8E0D2', ink: '#2A2622', accent: '#9C7A4A', card: '#FFFDF9', land: '#FCFAF5', sea: '#DDD5C7', display: 'cormorant', body: 'jost' } },
+  stores: { mode: 'light', finish: 'card', custom: { bg: '#F4F6F8', bg2: '#DCE3EA', ink: '#14202E', accent: '#1F6FEB', card: '#FFFFFF', land: '#FFFFFF', sea: '#C5D3E0', display: 'jakarta', body: 'inter' } },
+  restaurants: { mode: 'light', custom: { bg: '#F8EFE5', bg2: '#E9D6C1', ink: '#3B2418', accent: '#C2502E', card: '#FFF9F2', land: '#FFF8EE', sea: '#E3C7A8', display: 'youngserif', body: 'dmsans' } },
+  realestate: { mode: 'light', custom: { bg: '#EEF3F4', bg2: '#D1DFE2', ink: '#1E2D33', accent: '#3E7C8C', card: '#FFFFFF', land: '#FAFCFC', sea: '#A7C2C9', display: 'italiana', body: 'manrope' } },
+  travel: { mode: 'light', custom: { bg: '#FBF1F2', bg2: '#F0D8DE', ink: '#2F2A33', accent: '#E0607E', card: '#FFFFFF', land: '#FFFFFF', sea: '#CBDDE6', display: 'fraunces', body: 'figtree' } },
+  festival: { mode: 'dark', custom: { bg: '#10182E', bg2: '#04060C', ink: '#F4F6FF', accent: '#FFB020', card: '#161E33', land: '#2E3A63', sea: '#0A0F1E', display: 'bebas', body: 'sora' } },
+  offices: { mode: 'light', outline: { gradient: true, a: '#2D5BFF', b: '#8FA8FF' }, custom: { bg: '#F5F6F8', bg2: '#E1E5EA', ink: '#111827', accent: '#2D5BFF', card: '#FFFFFF', land: '#FFFFFF', sea: '#EBEEF2', display: 'grotesk', body: 'inter' } },
+  wedding: { mode: 'light', custom: { bg: '#FAF5F0', bg2: '#EEE2D7', ink: '#3A302A', accent: '#B88A6A', card: '#FFFDF9', land: '#FFFDF9', sea: '#D3DDCF', display: 'parisienne', body: 'cormorant' } },
+  franchise: { mode: 'light', custom: { bg: '#FFF7E3', bg2: '#FFE2A0', ink: '#2B1A0E', accent: '#D62828', card: '#FFFFFF', land: '#FFFFFF', sea: '#F6D27E', display: 'archivoblack', body: 'poppins' } },
+  campus: { mode: 'light', custom: { bg: '#F5F1EA', bg2: '#E3D9C7', ink: '#22201C', accent: '#7A2E2A', card: '#FFFDF8', land: '#FFFDF8', sea: '#C4CCBD', display: 'caslon', body: 'worksans' } },
+  wineries: { mode: 'light', custom: { bg: '#F4EDE4', bg2: '#E0D0BB', ink: '#2E1F1A', accent: '#7B1E3A', card: '#FBF6EE', land: '#FBF6EE', sea: '#B7C1AD', display: 'playfair', body: 'lora' } },
+  museums: { mode: 'dark', outline: { gradient: true, a: '#E8C27A', b: '#FFFFFF' }, custom: { bg: '#1A1917', bg2: '#050505', ink: '#F3EFE7', accent: '#E8C27A', card: '#1C1B19', land: '#3A3732', sea: '#0D0C0B', display: 'gloock', body: 'albert' } },
+};

@@ -90,6 +90,8 @@ export class Globe {
       // Outline terrain: a separate line mask, coloured live (solid, or a two-colour gradient).
       uLines: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, uLineOn: { value: 0 }, uLineGrad: { value: 0 },
       uLandA: { value: 1 }, uSeaA: { value: 1 },
+      // Terrain morph: the previous texture dissolves away behind a soft glowing seam.
+      uPrev: { value: new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) }, uMix: { value: 1 }, uTime: { value: 0 }, uGlowC: { value: new THREE.Color('#FFE6CF') },
       uLineA: { value: new THREE.Color('#5B86A3') }, uLineB: { value: new THREE.Color('#C9677E') },
     };
     this.rc.uLines.value.needsUpdate = true;
@@ -397,9 +399,34 @@ export class Globe {
       Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad, uLandA, uSeaA; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;`)
+uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad, uLandA, uSeaA; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;
+uniform sampler2D uPrev; uniform float uMix, uTime; uniform vec3 uGlowC;
+vec3 dGlow;
+float tfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float tfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(tfH(i), tfH(i + vec3(1, 0, 0)), f.x), mix(tfH(i + vec3(0, 1, 0)), tfH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(tfH(i + vec3(0, 0, 1)), tfH(i + vec3(1, 0, 1)), f.x), mix(tfH(i + vec3(0, 1, 1)), tfH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float tfF(vec3 p) { float v = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { v += a * tfN(p); p = p * 2.07 + 1.3; a *= 0.5; } return v; }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
+dGlow = vec3(0.0);
 #ifdef USE_MAP
+if (uMix < 0.999) {
+  // Dreamy terrain change: drifting noise on the sphere (no seam at the date line) plus a slow
+  // top-to-bottom wave; the new surface blooms in behind a pearly seam that sparkles.
+  float la = (vMapUv.y - 0.5) * 3.14159265, lo = vMapUv.x * 6.2831853;
+  vec3 sp = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
+  float n = clamp((tfF(sp * 2.6 + vec3(0.0, uTime * 0.12, 0.0)) - 0.22) / 0.56, 0.0, 1.0);
+  float s = 0.62 * n + 0.38 * (0.5 - 0.5 * sp.y);
+  float edge = uMix * 1.36 - 0.18;
+  float k = smoothstep(edge + 0.045, edge - 0.045, s);
+  vec4 pv = texture2D(uPrev, vMapUv);
+  diffuseColor.rgb = mix(pv.rgb, diffuseColor.rgb, k);
+  float band = exp(-pow((s - edge) / 0.04, 2.0));
+  float tw = tfH(floor(vec3(vMapUv * vec2(1600.0, 800.0), 1.0)));
+  float spark = step(0.985, tw) * (0.55 + 0.45 * sin(uTime * 9.0 + tw * 200.0));
+  dGlow = uGlowC * band * (0.55 + spark * 3.0);
+  diffuseColor.rgb += band * 0.06;
+}
 if (uOn > 0.5) {
   float lm = smoothstep(0.3, 0.7, texture2D(uMask, uRect.xy + vMapUv * uRect.zw).r);
   if (uSat > 0.5) {
@@ -422,15 +449,17 @@ if (uLandA < 0.999 || uSeaA < 0.999) {
   fillA = mix(uSeaA, uLandA, lmA);
   diffuseColor.a *= fillA;
 }
-if (uLineOn > 0.5) {
-  float ln = texture2D(uLines, vMapUv).r;
+if (uLineOn > 0.002) {
+  float ln = texture2D(uLines, vMapUv).r * uLineOn;
   diffuseColor.a = max(diffuseColor.a, clamp(ln * 1.3, 0.0, 1.0));
   // Gradient repeats twice round the globe and once pole to pole, so it meets itself at the date line.
   float gt = 0.5 + 0.5 * sin(vMapUv.x * 12.566371 + vMapUv.y * 3.14159 * 1.5);
   vec3 lc = mix(uLineA, uLineB, gt * uLineGrad);
   diffuseColor.rgb = mix(diffuseColor.rgb, lc, clamp(ln * 1.15, 0.0, 1.0));
 }
-#endif`);
+#endif`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += dGlow;`);
     };
     return mat;
   }
@@ -452,9 +481,9 @@ if (uLineOn > 0.5) {
   async setFillOpacity(land, sea) {
     const rc = this.rc;
     if (!rc.uMask.value) { this._maskP ||= this.landMask(); rc.uMask.value = await this._maskP; }
-    rc.uLandA.value = land; rc.uSeaA.value = sea;
-    const see = land < 0.999 || sea < 0.999, m = this.sphere.material;
-    if (m.transparent !== see) { m.transparent = see; m.depthWrite = !see; m.needsUpdate = true; }
+    this._fillTo = [land, sea];
+    if (this.reduced || !this._fillEased) { rc.uLandA.value = land; rc.uSeaA.value = sea; this._fillEased = true; }
+    this.syncSee();
   }
 
   /** Outline colour: { on, a, b, gradient }. Loads the line mask the first time it is needed. */
@@ -466,7 +495,29 @@ if (uLineOn > 0.5) {
       this._linesP ||= loadImage(`${this.base}tex/terrain-lines-${this.paintHi ? 8 : 4}k.jpg`).then((img) => { const t = this.texFrom(img, false); t.generateMipmaps = true; return t; }).catch(() => null);
       const t = await this._linesP; if (t) { this._linesTex = t; rc.uLines.value = t; }
     }
-    rc.uLineOn.value = want && this._linesTex ? 1 : 0;
+    this._lineTo = want && this._linesTex ? 1 : 0;
+    if (this.reduced || this._lineTo === 0 && rc.uLineOn.value === 0) rc.uLineOn.value = this._lineTo;
+  }
+  syncSee() {
+    const rc = this.rc, t = this._fillTo || [1, 1], m = this.sphere.material;
+    const see = Math.min(rc.uLandA.value, rc.uSeaA.value, t[0], t[1]) < 0.999;
+    if (m.transparent !== see) { m.transparent = see; m.depthWrite = !see; m.needsUpdate = true; }
+  }
+  /** Ease outline and fill opacity, and run the terrain morph. Called every frame. */
+  stepSurface(now, dt) {
+    const rc = this.rc, k = 1 - Math.exp(-dt * 2.6);
+    if (this._fillTo) {
+      const [l, sv] = this._fillTo; let moved = false;
+      for (const [u, v] of [[rc.uLandA, l], [rc.uSeaA, sv]]) { const d = v - u.value; if (Math.abs(d) > 0.002) { u.value += d * k; moved = true; } else if (u.value !== v) { u.value = v; moved = true; } }
+      if (moved) this.syncSee();
+    }
+    if (this._lineTo != null) { const d = this._lineTo - rc.uLineOn.value; rc.uLineOn.value = Math.abs(d) > 0.002 ? rc.uLineOn.value + d * k : this._lineTo; }
+    rc.uTime.value = now / 1000;
+    if (this.morph) {
+      const t = Math.min(1, (now - this.morph.t0) / this.morph.dur);
+      rc.uMix.value = t * t * (3 - 2 * t);
+      if (t >= 1) { rc.uMix.value = 1; const old = this.morph.old; this.morph = null; if (old && old !== this.painted) old.dispose(); }
+    }
   }
 
   async landMask() {
@@ -509,6 +560,11 @@ if (uLineOn > 0.5) {
       this.painted = painted;
       this.baked = baked;
       if (old === painted) return;
+      if (old && !this.reduced) {
+        if (this.morph?.old && this.morph.old !== old) this.morph.old.dispose();
+        this.rc.uPrev.value = old; this.rc.uMix.value = 0; this.morph = { t0: performance.now(), dur: 2400, old };
+        if (pal?.accent) this.rc.uGlowC.value.set(pal.accent).lerp(new THREE.Color('#FFF4EA'), 0.62);
+      }
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;
       // Neon coasts glow on the night side too; foil and gradients get a little lift.
@@ -519,7 +575,7 @@ if (uLineOn > 0.5) {
       this.amb.intensity = flatLit ? 1.95 : 1.3; this.key.intensity = flatLit ? 1.15 : 1.9; this.fill.intensity = 0.15;
     }
     m.needsUpdate = true;
-    if (old && old !== this.painted) old.dispose();
+    if (old && old !== this.painted && this.morph?.old !== old) old.dispose();
   }
 
   // ---------- Full-resolution satellite tiles ----------
@@ -740,6 +796,7 @@ if (uLineOn > 0.5) {
     const rawDt = this.clock.getDelta();
     const dt = Math.min(rawDt, 0.05);
     this.govern(rawDt);
+    this.stepSurface(now, dt);
     if (this.flight?.flat) {
       const f = this.flight, t = Math.min(1, (now - f.t0) / f.dur), e = ease(t);
       const tg = f.fromT.clone().lerp(f.toT, e), hgt = THREE.MathUtils.lerp(f.fromH, f.toH, e) + Math.sin(Math.PI * e) * 0.25 * f.fromT.distanceTo(f.toT);

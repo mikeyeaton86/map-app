@@ -9,6 +9,7 @@ import { DAYS, status, weekRows, hasHours, telHref } from './hours.js';
 import { STYLES, STYLE_MAP, FONTS, FONT_CAT_NAMES, customise } from './styles.js';
 import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
+import * as pro from './pro.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -38,13 +39,14 @@ function load() {
       return { ...DEFAULTS, ...s, v: 2 };
     }
   } catch {}
-  return fromPreset('tour');
+  // First visit: the tour sample in the house Plaster look (its concert colour scheme comes when picked from the menu).
+  return { ...fromPreset('tour'), custom: {}, mode: null, finish: 'paper', cardColour: null };
 }
 let S = load();
 let bgUpload = ''; // uploaded background photo: preview only, never saved into the config
 let selected = null;
 let saveT;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }, 250); };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} try { pro.onSave(); } catch {} }, 250); };
 
 // ---------- Stage ----------
 const app = $('#app'), stage = $('#stage');
@@ -137,10 +139,11 @@ function renderScene() {
   const proj = isPro() ? S.projection : 'globe';
   globe.setProjection(proj === 'flat');
   app.dataset.projection = proj;
-  globe.setRoutes(S.locations, S.routes, pal().accent);
-  globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
+  const V = pro.visible(S.locations);
+  globe.setRoutes(V, S.routes, pal().accent);
+  globe.setModels(V.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
   layer.label = S.label || DEFAULTS.label;
-  layer.set(S.locations.map(shown), styleFor, selected);
+  layer.set(V.map(shown), styleFor, selected);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
   if (wasFlat !== globe.flat && S.locations.length) setTimeout(frameAll, 30);
@@ -149,13 +152,15 @@ function renderScene() {
   $('#titleBox').hidden = !S.showTitle;
   $('#tTitle').textContent = S.title; $('#tSub').textContent = S.subtitle;
   renderRail();
+  pro.afterRender();
   if (selected) renderSheet();
 }
 
 function renderRail() {
   const rail = $('#rail');
-  rail.hidden = !S.showRail || !S.locations.length;
-  rail.innerHTML = S.locations.map((l, i) => `<button data-id="${l.id}" class="${l.id === selected ? 'is-on' : ''}"><i>${i + 1}</i><span>${esc(l.city || l.name)}</span></button>`).join('');
+  const V = pro.visible(S.locations);
+  rail.hidden = !S.showRail || !V.length;
+  rail.innerHTML = V.map((l, i) => `<button data-id="${l.id}" class="${l.id === selected ? 'is-on' : ''}"><i>${i + 1}</i><span>${esc(l.city || l.name)}</span></button>`).join('');
 }
 $('#rail').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.dataset.id, true); });
 
@@ -176,28 +181,28 @@ function renderSheet() {
   const hotelMeta = isHotel && (l.stars || l.rating) ? `<div class="hotel-meta">${l.stars ? `<span class="stars" aria-label="${+l.stars} star hotel">${'★'.repeat(+l.stars)}</span>` : ''}${l.rating ? `<span class="score"><b>${esc(String(l.rating))}</b>${word(+l.rating)}${l.reviews ? ` · ${esc(Number(l.reviews).toLocaleString())} reviews` : ''}</span>` : ''}</div>` : '';
   const amen = (biz ? l.amenities || '' : '').split(',').map((a) => a.trim()).filter(Boolean);
   const amenities = amen.length ? `<ul class="amenities">${amen.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
-  const price = biz && l.price ? `<div class="price"><small>From</small><b>${esc(l.price)}</b><small>per night</small></div>` : '';
+  const price = biz && l.price ? `<div class="price"><small>${pro.t('from')}</small><b>${esc(l.price)}</b><small>${pro.t('perNight')}</small></div>` : '';
   const st = biz ? status(l.hours, l.lat, l.lon) : null;
-  const week = st ? `<details class="hours"><summary><span class="dot${st.open ? ' is-open' : ''}${st.soon ? ' is-soon' : ''}"></span>${esc(st.text)}</summary>
+  const week = st ? `<details class="hours"><summary><span class="dot${st.open ? ' is-open' : ''}${st.soon ? ' is-soon' : ''}"></span>${esc(pro.tStatus(st.text))}</summary>
       <table>${weekRows(l.hours).map((r, d) => `<tr${d === st.today ? ' class="today"' : ''}><th>${r.day}</th><td>${esc(r.text)}</td></tr>`).join('')}</table></details>` : '';
   const actions = [
-    l.url ? `<a class="btn cta" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.cta || 'Learn more')}</a>` : '',
-    biz && l.phone ? `<a class="btn ${l.url ? 'ghost' : 'cta'} call" href="${esc(telHref(l.phone))}" aria-label="Call ${esc(l.name)} on ${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>` : '',
-  ].filter(Boolean).join('');
+    l.url ? `<a class="btn cta" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.cta || pro.t('learn'))}</a>` : '',
+    biz && l.phone ? `<a class="btn ${l.url ? 'ghost' : 'cta'} call" href="${esc(telHref(l.phone))}" aria-label="Call ${esc(l.name)} on ${esc(l.phone)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>${pro.t('call')}</a>` : '',
+  ].filter(Boolean).join('') + pro.cardActions(l);
   sh.innerHTML = `<div class="sheet-media">${media}<button class="icon-btn close" aria-label="Close">✕</button></div>
     <div class="sheet-body">
-      <div class="kicker"><span>${esc(l.city || '')}</span><span>${i + 1} of ${S.locations.length}</span></div>
+      <div class="kicker"><span>${esc(l.city || '')}</span><span>${i + 1} ${pro.t('of')} ${S.locations.length}</span></div>
       <h2>${esc(l.name)}</h2>
       ${hotelMeta}
       ${week}
-      <dl class="facts">${l.date && !st ? `<div><dt>${isTour ? 'Date' : 'Hours'}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${isTour ? 'Times' : 'Address'}</dt><dd>${esc(l.info)}</dd></div>` : ''}${isHotel && (l.checkin || l.checkout) ? `<div><dt>Check-in</dt><dd>${l.checkin ? `From ${esc(l.checkin)}` : ''}${l.checkin && l.checkout ? ' · ' : ''}${l.checkout ? `check-out by ${esc(l.checkout)}` : ''}</dd></div>` : ''}${biz && l.phone ? `<div><dt>Phone</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
+      <dl class="facts">${l.date && !st ? `<div><dt>${pro.t(isTour ? 'date' : 'hours')}</dt><dd>${esc(l.date)}</dd></div>` : ''}${l.info ? `<div><dt>${pro.t(isTour ? 'times' : 'address')}</dt><dd>${esc(l.info)}</dd></div>` : ''}${isHotel && (l.checkin || l.checkout) ? `<div><dt>${pro.t('checkin')}</dt><dd>${l.checkin ? `From ${esc(l.checkin)}` : ''}${l.checkin && l.checkout ? ' · ' : ''}${l.checkout ? `check-out by ${esc(l.checkout)}` : ''}</dd></div>` : ''}${biz && l.phone ? `<div><dt>${pro.t('phone')}</dt><dd><a href="${esc(telHref(l.phone))}">${esc(l.phone)}</a></dd></div>` : ''}</dl>
       ${l.desc ? `<p>${esc(l.desc)}</p>` : ''}
       ${amenities}
-      ${linkRow('Reviews', reviews, true)}
+      ${linkRow(pro.t('reviews'), reviews, true)}
       ${price}
       ${actions ? `<div class="actions">${actions}</div>` : ''}
-      ${linkRow(isHotel ? 'Also book on' : 'Book on', books)}
-      <div class="step"><button class="link" data-step="-1">← Previous</button><button class="link" data-step="1">Next →</button></div>
+      ${linkRow(pro.t(isHotel ? 'alsoBook' : 'bookOn'), books)}
+      <div class="step"><button class="link" data-step="-1">${pro.t('prev')}</button><button class="link" data-step="1">${pro.t('next')}</button></div>
     </div>`;
   sh.hidden = false;
   const cv = $('.sheet-media canvas', sh);
@@ -219,6 +224,7 @@ $('#sheet').addEventListener('click', (e) => {
 });
 
 function select(id, fly) {
+  if (id !== selected) pro.onSelect(id);
   selected = id;
   layer.select(id);
   const l = S.locations.find((x) => x.id === id);
@@ -276,7 +282,7 @@ function renderList(openId) {
   $('#locList').innerHTML = S.locations.map((l) => `
     <li class="loc${l.id === openId ? ' is-open' : ''}${l.id === selected ? ' is-sel' : ''}" data-id="${l.id}">
       <div class="loc-row"><img src="${esc(mediaFor(shown(l)).photo)}" alt="">
-        <button class="loc-name" data-act="toggle" aria-expanded="${l.id === openId}"><b>${esc(l.name)}</b><small>${esc([l.city, l.date].filter(Boolean).join(' · '))}</small></button>
+        <button class="loc-name" data-act="toggle" aria-expanded="${l.id === openId}"><b>${esc(l.name)}</b><small>${esc([l.city, l.date].filter(Boolean).join(' · '))}${pro.scheduleNote(l) ? ` · <span class="loc-sched">${esc(pro.scheduleNote(l))}</span>` : ''}</small></button>
         <span class="loc-actions"><button data-act="up" aria-label="Move up">↑</button><button data-act="down" aria-label="Move down">↓</button><button data-act="del" aria-label="Delete">✕</button></span></div>
       <div class="loc-form">
         <div class="row2"><label class="field"><span>Name</span><input data-k="name" value="${esc(l.name)}"></label><label class="field"><span>City</span><input data-k="city" value="${esc(l.city)}"></label></div>
@@ -298,6 +304,8 @@ function renderList(openId) {
         <div class="field hours-ed pro-only"><span>Opening hours <em class="pro-tag">Pro</em> <button class="link" data-act="hoursCopy" type="button">Copy Monday to weekdays</button></span>
           ${DAYS.map((d, n) => `<label><b>${d}</b><input data-k="hours" data-d="${n}" value="${esc((l.hours || [])[n] || '')}" placeholder="–"></label>`).join('')}
           <small class="hint">For example 8:00-19:00, or 8:00-12:00, 13:00-18:00. Leave a day empty when closed, or all days empty to hide hours. Shown in local time.</small></div>
+        <label class="field pro-only"><span>Tags <em class="pro-tag">Pro</em></span><input data-k="tags" value="${esc(l.tags || '')}" placeholder="Drive-thru, Patio, Pet friendly"><small class="hint">Comma separated. Visitors can filter by these when filters are on.</small></label>
+        <div class="row2 pro-only"><label class="field"><span>Show from <em class="pro-tag">Pro</em></span><input type="date" data-k="from" value="${esc(l.from || '')}"></label><label class="field"><span>Hide after</span><input type="date" data-k="until" value="${esc(l.until || '')}"></label></div>
         <div class="field"><span>Building</span>${buildingButton(l)}</div>
         <label class="field"><span>Marker</span><select data-k="style">${sOpts}</select></label>
         <label class="field"><span>Label text <small class="hint">(text markers; one line per row, blank uses the map's lines)</small></span><textarea data-k="label" rows="2" placeholder="${esc(l.name)}&#10;${esc(l.city || '')}">${esc(l.label || '')}</textarea></label>
@@ -476,7 +484,7 @@ search.addEventListener('keydown', (e) => {
 results.addEventListener('pointerdown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pickHit(+li.dataset.i); } });
 search.addEventListener('blur', () => setTimeout(() => { hits = []; drawHits(); }, 150));
 
-$('#preset').addEventListener('change', (e) => { S = { ...fromPreset(e.target.value), plan: S.plan }; selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed(); });
+$('#preset').addEventListener('change', (e) => { S = { ...fromPreset(e.target.value), plan: S.plan, mapId: S.mapId }; selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed(); });
 for (const k of ['title', 'subtitle']) $(`#${k}`).addEventListener('input', (e) => { S[k] = e.target.value; save(); $('#tTitle').textContent = S.title; $('#tSub').textContent = S.subtitle; updateEmbed(); });
 
 // ---------- Editor: style ----------
@@ -801,6 +809,7 @@ for (const [id, path] of [['routesShow', 'routes.show'], ['routesAnimate', 'rout
 }
 
 function syncControls() {
+  try { pro.sync(); } catch {}
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
@@ -950,6 +959,17 @@ function frameAll() {
 
 // ---------- Boot ----------
 applyMode();
+pro.init({
+  S: () => S, isPro, save, renderScene, renderList: (id) => renderList(id), syncControls, updateEmbed, select, selected: () => selected, frameAll, toast, startTrial,
+  globe: () => globe, stage: () => stage, app: () => app, pal,
+  newLocation: (l) => ({ id: uid(), style: null, glyph: '★', building: l.building || suggestFor(l.city), ...l }),
+  openMap(st) {
+    pro.onSave();
+    S = st ? { ...DEFAULTS, ...st } : { ...fromPreset('blank'), plan: S.plan, mapId: null };
+    selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed();
+  },
+});
+if (app.dataset.mode === 'embed') pro.guard();
 syncControls();
 renderList();
 renderScene();

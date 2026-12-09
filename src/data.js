@@ -103,5 +103,6 @@ export const CITIES = `Amsterdam,Netherlands,52.37,4.90;Athens,Greece,37.98,23.7
   .split(';').map((r) => { const [name, country, lat, lon] = r.split(','); return { name, country, lat: +lat, lon: +lon }; });
 
 // Industry samples live in presets2.js; merged here so the "Start from" menu sees them.
-import { PRESETS2 } from './presets2.js';
+import { PRESETS2, SCHEMES } from './presets2.js';
 for (const [k, p] of Object.entries(PRESETS2)) PRESETS[k] = { palette: 'nordic', globe: 'relief', ...p };
+for (const [k, sc] of Object.entries(SCHEMES)) if (PRESETS[k]) PRESETS[k] = { ...PRESETS[k], ...sc };
