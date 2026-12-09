@@ -18,7 +18,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -106,6 +106,7 @@ function applyTheme() {
   applyCardColour();
   app.dataset.plan = isPro() ? 'pro' : 'lite';
   $('#madeWith').hidden = S.plan !== 'lite';
+  applyLogo();
   $('#trialBar').hidden = $('#trialPill').hidden = !trying;
   document.body.style.background = p.bg[1];
   app.dataset.finish = S.finish;
@@ -567,6 +568,43 @@ $('#bgFile').addEventListener('change', async (e) => {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bgUpload = c.toDataURL('image/jpeg', 0.85);
   set('background', 'image');
 });
+// Own logo (Pro). A link travels with the embed; an upload is kept in this browser and left out of the embed link.
+function logoOf() { return { src: '', pos: 'title', size: 'm', ...(S.logo || {}) }; }
+function applyLogo() {
+  const L = logoOf(), el = $('#logo'), tb = $('#titleBox'), on = isPro() && !!L.src;
+  el.hidden = !on;
+  if (on && el.getAttribute('src') !== L.src) el.src = L.src;
+  const inTitle = L.pos === 'title' && S.showTitle;
+  if (inTitle && el.parentElement !== tb) tb.prepend(el);
+  if (!inTitle && el.parentElement !== stage) stage.insertBefore(el, tb);
+  el.dataset.pos = L.pos === 'title' ? (inTitle ? 'title' : 'tl') : L.pos;
+  el.dataset.size = L.size;
+  const prev = $('#logoPrev');
+  prev.innerHTML = L.src ? `<img src="${L.src.replace(/"/g, '%22')}" alt="">` : '<span>No logo</span>';
+  $('#logoClear').hidden = !L.src; $('#logoOpts').hidden = !L.src;
+  $$('#logoPos [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === L.pos));
+  $$('#logoSize [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === L.size));
+  $('#logoHint').textContent = L.src.startsWith('data:')
+    ? 'Uploaded logos are saved in this browser. For your embed, paste a link to your logo instead.'
+    : 'A transparent PNG or SVG works best. On Pro your logo replaces the Made with Terrafold badge.';
+}
+const setLogo = (patch) => { if (!isPro()) startTrial(); S.logo = { ...logoOf(), ...patch }; save(); syncControls(); renderScene(); updateEmbed(); };
+$('#logoUrlForm').addEventListener('submit', (e) => { e.preventDefault(); const u = $('#logoUrl').value.trim(); if (!/^https:\/\//.test(u)) { toast('Use an https:// image link.'); return; } setLogo({ src: u }); });
+$('#logoFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.type === 'image/svg+xml') {
+    if (f.size > 200000) { toast('That SVG is over 200 KB. Try a smaller file.'); return; }
+    const r = new FileReader(); r.onload = () => setLogo({ src: r.result }); r.readAsDataURL(f); return;
+  }
+  // Downscale to keep it light, and keep transparency (PNG).
+  const bmp = await createImageBitmap(f), k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  setLogo({ src: c.toDataURL('image/png') });
+});
+$('#logoClear').onclick = () => { $('#logoUrl').value = ''; setLogo({ src: '' }); };
+$('#logoPos').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) setLogo({ pos: b.dataset.v }); });
+$('#logoSize').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) setLogo({ size: b.dataset.v }); });
 $('#background').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) set('background', b.dataset.v); });
 // Colour engine: pick what to colour (earth, water, backdrop, accent), then swipe across the
 // spectrum. The globe recolours live under your finger (shader uniforms, no repaint).
@@ -779,7 +817,7 @@ function syncControls() {
 // ---------- Editor: embed ----------
 $('#device').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; stage.dataset.device = b.dataset.v; syncControls(); setTimeout(frameAll, 450); });
 function configParam() {
-  const lite = { ...S, locations: S.locations.map(({ video, ...l }) => (video?.startsWith('blob:') ? l : { ...l, video })) };
+  const lite = { ...S, logo: S.logo?.src?.startsWith('data:') ? { ...S.logo, src: '' } : S.logo, locations: S.locations.map(({ video, ...l }) => (video?.startsWith('blob:') ? l : { ...l, video })) };
   return btoa(unescape(encodeURIComponent(JSON.stringify(lite)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function updateEmbed() {
@@ -828,7 +866,7 @@ let sheetFrac = 0.5;
 function syncSheet() {
   const open = mobile.matches && app.classList.contains('ed-open');
   editor.style.setProperty('--sheet-h', `${Math.round(sheetFrac * innerHeight)}px`);
-  const floating = !mobile.matches && app.dataset.mode === 'edit';
+  const floating = !mobile.matches && app.dataset.mode === 'edit' && !app.classList.contains('ed-hidden');
   globe.setEditorInset(open ? Math.min(sheetFrac, 0.62) * innerHeight : 0, floating ? editor.offsetWidth + 14 : 0);
 }
 new MutationObserver(syncSheet).observe(app, { attributes: true, attributeFilter: ['class'] });
@@ -863,8 +901,15 @@ mobile.addEventListener('change', syncSheet); addEventListener('resize', syncShe
     const i = SNAPS.indexOf(sheetFrac); if (e.key === 'ArrowUp' && i < 2) { sheetFrac = SNAPS[i + 1]; syncSheet(); } if (e.key === 'ArrowDown' && i > 0) { sheetFrac = SNAPS[i - 1]; syncSheet(); }
   });
 }
-$('#editFab').onclick = () => app.classList.add('ed-open');
-$('#edClose').onclick = () => app.classList.remove('ed-open');
+// Desktop: the menu can be tucked away to see the map full size (remembered in this browser).
+// Mobile: the sheet opens and closes as before.
+const ED_KEY = 'terrafold-editor-hidden';
+function setEdHidden(h) { app.classList.toggle('ed-hidden', h); try { localStorage.setItem(ED_KEY, h ? '1' : ''); } catch {} syncEdBtn(); }
+function syncEdBtn() { const d = !mobile.matches; $('#edClose').textContent = d ? '‹' : '✕'; $('#edClose').setAttribute('aria-label', d ? 'Hide menu' : 'Close editor'); $('#edClose').title = d ? 'Hide menu' : ''; }
+try { if (localStorage.getItem(ED_KEY)) app.classList.add('ed-hidden'); } catch {}
+syncEdBtn(); mobile.addEventListener('change', syncEdBtn);
+$('#editFab').onclick = () => { app.classList.add('ed-open'); setEdHidden(false); };
+$('#edClose').onclick = () => { if (mobile.matches) app.classList.remove('ed-open'); else setEdHidden(true); };
 function applyMode() {
   const embed = location.hash === '#embed' || new URLSearchParams(location.search).has('embed');
   app.dataset.mode = embed ? 'embed' : 'edit';

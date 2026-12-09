@@ -81,6 +81,23 @@
         <div class="ol-preview" id="olPreview"></div>
       </div>
 
+      <h3>Logo <em class="pro-tag">Pro</em></h3>
+      <div class="logo-ed" id="logoEd">
+        <div class="logo-top">
+          <div class="logo-prev" id="logoPrev"><span>No logo</span></div>
+          <div class="logo-acts">
+            <span class="btn ghost file">Upload logo<input type="file" id="logoFile" accept="image/png,image/svg+xml,image/webp,image/jpeg"></span>
+            <button type="button" class="btn ghost" id="logoClear" hidden>Remove</button>
+          </div>
+        </div>
+        <form id="logoUrlForm" class="bg-url"><input id="logoUrl" type="url" placeholder="Or paste a logo link (https://…)"><button class="btn ghost">Use</button></form>
+        <div class="logo-opts" id="logoOpts" hidden>
+          <div class="seg" id="logoPos"><button data-v="title">Above title</button><button data-v="tr">Top right</button><button data-v="bl">Bottom left</button></div>
+          <div class="seg" id="logoSize"><button data-v="s">Small</button><button data-v="m">Medium</button><button data-v="l">Large</button></div>
+        </div>
+        <p class="hint" id="logoHint">A transparent PNG or SVG works best. On Pro your logo replaces the Made with Terrafold badge.</p>
+      </div>
+
       <h3>Background</h3>
       <div class="seg" id="background"><button data-v="studio">Studio</button><button data-v="solid">Solid</button><button data-v="clear">Transparent</button><button data-v="image">Image</button></div>
       <div class="bg-image" id="bgImageRow" hidden>
@@ -173,6 +190,7 @@
       <div class="gl" id="gl"></div>
       <div class="mk-layer" id="markers"></div>
       <div class="trial-pill" id="trialPill" hidden>Pro preview</div>
+      <img class="brand-logo" id="logo" alt="" hidden>
       <header class="title" id="titleBox"><h1 id="tTitle"></h1><p id="tSub"></p></header>
       <div class="loading" id="loading"><span></span>Loading Earth imagery</div>
       <div class="ctrls">
