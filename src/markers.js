@@ -104,12 +104,12 @@ export class MarkerLayer {
   update(now, dt = 1 / 60) {
     this.renderLive(now);
     const g = this.globe, o = this.tmp, placed = [];
-    const dist = g.dist();
+    // Size cards from the zoom the user chose, not the momentary spin pull-back, so they don't pulse.
+    const dist = !g.flat && g.spin && !g.flight ? g.spin.r : g.dist();
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
     // Selected first, then cards that are already showing, then front-most, so cards don't trade places.
     list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || b.f - a.f);
-    const kv = 1 - Math.exp(-dt * 6), ks = 1 - Math.exp(-dt * 4);
     list.forEach(({ it, x, y, f }) => {
       const vis = Math.min(1, Math.max(0, (f - 0.05) / 0.2));
       const n = it.node;
@@ -127,20 +127,9 @@ export class MarkerLayer {
         if (it.flipT > (it.compact ? 0.35 : 0.18)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
       } else it.flipT = 0;
       if (!it.compact) placed.push({ l: x - w / 2, r: x + w / 2, t: y - h, b: y });
-      // Tether sway from smoothed screen speed (px per second), eased over time rather than per frame,
-      // so uneven frame times on iPad don't make the cards shiver.
-      if (it.px != null && dt > 0) it.spd += ((x - it.px) / dt - (it.spd || 0)) * kv;
-      it.px = x;
-      // Dead zone: slow drags and tiny finger wobbles leave the cards perfectly still; only a real
-      // spin makes them swing, and gently.
-      const sp = it.spd || 0, live = Math.sign(sp) * Math.max(0, Math.abs(sp) - 420);
-      const target = Math.max(-14, Math.min(14, -live * 0.012));
-      it.sway += (target - it.sway) * ks;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
-      // Swing the whole marker like a pendulum around its pin. Rotation runs on the GPU compositor,
-      // so the card never re-lays out or repaints while the globe turns (the old sway moved `left`).
-      const rot = (it.style === 'tether' ? it.sway * 0.32 : it.sway * 0.12).toFixed(2);
-      const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotate(${rot}deg) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)})`;
+      // Cards stay rigidly pinned to their place: no sway or lean, so they never wobble under a finger.
+      const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)})`;
       if (it._tf !== tf) { n.style.transform = tf; it._tf = tf; }
       // Only touch the DOM when a value actually changes.
       const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 12) * 2 + (it.compact ? 0 : 1));
