@@ -920,7 +920,9 @@ function foldGeometry() {
   const r = m.getBoundingClientRect(), cx = r.left + r.width / 2 - e.left, cy = r.top + r.height / 2 - e.top;
   editor.style.setProperty('--cx', `${cx}px`); editor.style.setProperty('--cy', `${cy}px`);
   editor.style.setProperty('--cr', `${Math.ceil(Math.hypot(Math.max(cx, e.width - cx), Math.max(cy, e.height - cy))) + 4}px`);
+  edPulse.style.setProperty('--px', `${e.left + cx}px`); edPulse.style.setProperty('--py', `${e.top + cy}px`);
 }
+const edPulse = app.appendChild(Object.assign(document.createElement('div'), { className: 'ed-pulse' }));
 addEventListener('resize', foldGeometry);
 try { if (localStorage.getItem(ED_KEY)) app.classList.add('ed-hidden'); } catch {}
 syncEdBtn(); mobile.addEventListener('change', syncEdBtn);
