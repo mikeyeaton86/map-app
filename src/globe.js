@@ -680,6 +680,8 @@ totalEmissiveRadiance += dGlow;`);
   }
 
   // ---------- Real-scale models ----------
+  /** Replay the rise for every model, one after another, starting at t0. */
+  regrow(t0, gap = 140) { this.models.forEach((m, k) => { m.born = t0 + k * gap; }); }
   setModels(items, size = 1) {
     this.modelGroup.clear(); this.models = [];
     this.modelSize = size;
@@ -834,11 +836,14 @@ totalEmissiveRadiance += dGlow;`);
     const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     const Y = new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(), q = new THREE.Quaternion();
     for (const m of this.models) {
-      const grow = THREE.MathUtils.clamp((now - m.born) / 700, 0, 1);
-      const s = Math.max(1e-5, 0.0072 * (dist - R + 0.12) * this.modelSize * (grow < 1 ? ease(grow) : 1));
+      // Rise from the ground: height grows from nothing with a soft overshoot, footprint settles in.
+      const grow = THREE.MathUtils.clamp((now - m.born) / 1150, 0, 1);
+      const c1 = 1.25, gb = grow - 1, rise = grow < 1 ? 1 + (c1 + 1) * gb ** 3 + c1 * gb ** 2 : 1;
+      const foot = grow < 1 ? 0.82 + 0.18 * ease(Math.min(1, grow * 1.6)) : 1;
+      const s = 0.0072 * (dist - R + 0.12) * this.modelSize;
       // fade: set by the marker layer when this building would overlap another building or label.
       const fade = m.fade ?? 1, fs = Math.max(1e-5, s * (0.5 + 0.5 * fade));
-      m.holder.scale.setScalar(fs); m.base.scale.setScalar(fs);
+      m.holder.scale.set(fs * foot, Math.max(1e-5, fs * rise), fs * foot); m.base.scale.setScalar(fs * Math.min(1, grow * 2.2 + 0.001));
       m.holder.visible = m.base.visible = fade > 0.03;
       // On the flat map the camera looks straight down, so models stand up toward the viewer more.
       if (this.flat) up.copy(m.n).multiplyScalar(0.5).add(camUp).normalize();

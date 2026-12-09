@@ -490,7 +490,7 @@ $('#preset').addEventListener('change', (e) => {
   S = { ...fromPreset(e.target.value), plan: S.plan, mapId: S.mapId }; selected = null;
   globe.glideUntil = performance.now() + 1600; app.classList.add('is-gliding'); clearTimeout(glideT); glideT = setTimeout(() => app.classList.remove('is-gliding'), 1700);
   save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed();
-  if (!globe.reduced) layer.rebirth(performance.now() + 500, 110);
+  if (!globe.reduced) { layer.rebirth(performance.now() + 500, 110); globe.regrow(performance.now() + 500, 110); }
 });
 for (const k of ['title', 'subtitle']) $(`#${k}`).addEventListener('input', (e) => { S[k] = e.target.value; save(); $('#tTitle').textContent = S.title; $('#tSub').textContent = S.subtitle; updateEmbed(); });
 
@@ -1008,6 +1008,7 @@ globe.ready.catch((e) => console.warn('globe textures', e)).then(async () => {
   globe.spin.intro(aim(lat - 8, lon - 40, d + 1.6), aim(lat, lon, d), dur);
   globe.idleSince = now + dur + 2000;
   layer.rebirth(now + dur * 0.55);
+  globe.regrow(now + dur * 0.55);
   for (const r of globe.routes) r.start = now + dur * 0.75;
 });
 
