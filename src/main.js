@@ -875,10 +875,12 @@ let sheetFrac = 0.5;
 function syncSheet() {
   const open = mobile.matches && app.classList.contains('ed-open');
   editor.style.setProperty('--sheet-h', `${Math.round(sheetFrac * innerHeight)}px`);
-  const floating = !mobile.matches && app.dataset.mode === 'edit' && !app.classList.contains('ed-hidden');
+  // Only the full-bleed preview sits under the floating editor; Desktop and Phone previews are already framed beside it.
+  const floating = !mobile.matches && app.dataset.mode === 'edit' && !app.classList.contains('ed-hidden') && stage.dataset.device === 'fit';
   globe.setEditorInset(open ? Math.min(sheetFrac, 0.62) * innerHeight : 0, floating ? editor.offsetWidth + 14 : 0);
 }
 new MutationObserver(syncSheet).observe(app, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(syncSheet).observe(stage, { attributes: true, attributeFilter: ['data-device'] });
 requestAnimationFrame(syncSheet);
 mobile.addEventListener('change', syncSheet); addEventListener('resize', syncSheet);
 {
@@ -954,7 +956,7 @@ function frameAll() {
   let x = 0, y = 0, z = 0;
   for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }
   const lat = Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI, lon = Math.atan2(y, x) * 180 / Math.PI;
-  globe.flyTo(Math.max(-35, Math.min(45, lat)), lon, stage.clientWidth / stage.clientHeight < 0.8 ? 5.6 : 4.3);
+  globe.flyTo(Math.max(-35, Math.min(45, lat)), lon, stage.clientWidth / stage.clientHeight < 0.8 ? 6.3 : 4.3);
 }
 
 // ---------- Boot ----------
@@ -993,7 +995,7 @@ globe.ready.catch((e) => console.warn('globe textures', e)).then(async () => {
   let x = 0, y = 0, z = 0;
   for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }
   const lat = Math.max(-35, Math.min(45, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI)), lon = Math.atan2(y, x) * 180 / Math.PI;
-  const d = stage.clientWidth / stage.clientHeight < 0.8 ? 5.6 : 4.3;
+  const d = stage.clientWidth / stage.clientHeight < 0.8 ? 6.3 : 4.3;
   const aim = (la, lo, r) => { const v = llToVec(la, lo); return { lat: Math.asin(v.y / v.length()), lon: Math.atan2(v.x, v.z), r }; };
   const now = performance.now(), dur = 3200;
   globe.spin.intro(aim(lat - 8, lon - 40, d + 1.6), aim(lat, lon, d), dur);
