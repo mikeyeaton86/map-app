@@ -78,8 +78,8 @@ export class Spin {
     this.prev = c;
     // Radians per pixel at the front of the globe, so the grabbed point tracks the finger.
     const cam = this.g.camera, h = this.g.h || this.el.clientHeight || 800;
-    // 0.8: the globe turns a little less than the finger travels, which keeps it calm and controlled.
-    const rpp = (0.8 * (this.r - 1) * Math.tan((cam.fov * Math.PI) / 360)) / (h / 2);
+    // 0.65: the globe turns a little less than the finger travels, which keeps it calm and controlled.
+    const rpp = (0.65 * (this.r - 1) * Math.tan((cam.fov * Math.PI) / 360)) / (h / 2);
     this.tlon -= (dx * rpp) / Math.max(Math.cos(this.tlat), 0.45);
     let lat = this.tlat + dy * rpp;
     // Rubber band past the poles.
@@ -102,8 +102,8 @@ export class Spin {
       const dt = (b.t - a.t) / 1000;
       // Softer, capped fling; slower still when zoomed in, so a flick never sends things racing.
       const alt = clamp((this.r - 1) / 2, 0.25, 1);
-      this.vlon = clamp(((b.lon - a.lon) / dt) * 0.55, -2.4 * alt, 2.4 * alt);
-      this.vlat = clamp(((b.lat - a.lat) / dt) * 0.55, -1 * alt, 1 * alt);
+      this.vlon = clamp(((b.lon - a.lon) / dt) * 0.4, -1.6 * alt, 1.6 * alt);
+      this.vlat = clamp(((b.lat - a.lat) / dt) * 0.4, -0.7 * alt, 0.7 * alt);
     }
     this.coasting = Math.abs(this.vlon) + Math.abs(this.vlat) > 0.02;
     if (!this.coasting) this.rest(performance.now());
@@ -134,7 +134,7 @@ export class Spin {
       if (this.coasting) {
         this.tlon += this.vlon * dt; this.tlat += this.vlat * dt;
         // Long, gentle spin-down on longitude; latitude settles faster so the globe stays upright.
-        this.vlon *= Math.exp(-dt / (g.reduced ? 0.3 : 0.75));
+        this.vlon *= Math.exp(-dt / (g.reduced ? 0.3 : 0.6));
         this.vlat *= Math.exp(-dt / 0.35);
         if (Math.abs(this.vlon) < 0.012 && Math.abs(this.vlat) < 0.012) { this.vlon = this.vlat = 0; this.rest(now); }
       }
