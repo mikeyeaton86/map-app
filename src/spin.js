@@ -57,7 +57,6 @@ export class Spin {
     // Catch: grabbing a spinning globe stops it under the finger.
     this.tlon = this.lon; this.tlat = this.lat; this.vlon = this.vlat = 0; this.coasting = false;
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    this.mark(e, true);
     try { this.el.setPointerCapture(e.pointerId); } catch {}
     this.dragging = true;
     this.prev = this.centre();
@@ -68,7 +67,6 @@ export class Spin {
   move(e) {
     if (!this.dragging || !this.ptrs.has(e.pointerId)) return;
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.ptrs.size === 1) this.mark(e);
     const c = this.centre(), dx = c.x - this.prev.x, dy = c.y - this.prev.y;
     this.prev = c;
     // Radians per pixel at the front of the globe, so the grabbed point tracks the finger.
@@ -88,7 +86,6 @@ export class Spin {
   up(e) {
     if (!this.ptrs.has(e.pointerId)) return;
     this.ptrs.delete(e.pointerId);
-    this.g.blur?.lift();
     if (this.ptrs.size) { this.prev = this.centre(); this.pinch = null; return; }
     this.dragging = false;
     const now = e.timeStamp, s = this.samples, a = s[0], b = s[s.length - 1];
@@ -100,13 +97,6 @@ export class Spin {
     }
     this.coasting = Math.abs(this.vlon) + Math.abs(this.vlat) > 0.02;
     if (!this.coasting) this.rest(performance.now());
-  }
-
-  /** Leave a glassy trail where the finger touches the globe. */
-  mark(e, start = false) {
-    const b = this.g.blur; if (!b || this.g.reduced) return;
-    const r = this.el.getBoundingClientRect();
-    b.touch(e.clientX - r.left, e.clientY - r.top, r.width, r.height, e.pointerType === 'touch' ? 1.3 : 0.8, start);
   }
 
   rest(now) { this.coasting = false; this.g.userActive = false; this.g.idleSince = now; }

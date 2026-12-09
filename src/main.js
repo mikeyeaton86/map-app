@@ -98,7 +98,6 @@ function renderScene() {
   globe.setProjection(proj === 'flat');
   app.dataset.projection = proj;
   globe.setRoutes(S.locations, S.routes, pal().accent);
-  globe.blur.setTint(pal().accent);
   globe.setModels(S.locations.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
   layer.set(S.locations.map(shown), styleFor, selected);
   layer.size = S.markerSize;
