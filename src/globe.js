@@ -601,7 +601,8 @@ if (uOn > 0.5) {
     try {
       this.scene.traverse((o) => { const m = o.material; if (!m) return; for (const mm of [].concat(m)) for (const k of ['map', 'bumpMap']) if (mm[k]) this.renderer.initTexture(mm[k]); });
       if (this.rc?.uMask?.value) this.renderer.initTexture(this.rc.uMask.value);
-      await this.renderer.compileAsync?.(this.scene, this.camera);
+      // compileAsync can stall on some drivers: never let it hold the reveal for long.
+      this.renderer.compile(this.scene, this.camera);
     } catch {}
     for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
     this.quietUntil = performance.now() + 3500; // the quality governor ignores the opening seconds

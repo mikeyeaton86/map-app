@@ -75,19 +75,21 @@ globe.onFrame(() => { const d = globe.dist(); $('#titleBox').style.opacity = Mat
 // Colours and fonts are open on every plan: any design style, plus the customer's own overrides.
 // Fonts are open on every plan; the colour engine (earth, water, backdrop, accent) is Pro.
 const MODE = {
-  dark: { bg: '#1D1F24', bg2: '#0B0C0F', ink: '#F2EFE9', card: '#202329' },
+  dark: { bg: '#1D1F24', bg2: '#0B0C0F', ink: '#F2EFE9', card: '#202329', land: '#565B64', sea: '#1A1D23' },
   light: { bg: '#F6F2EA', bg2: '#E3DBCD', ink: '#1F2420', card: '#FFFFFF' },
 };
 const pal = () => {
   const c = S.custom || {}, own = isPro() ? { ...(S.accent ? { accent: S.accent } : {}), ...c } : { display: c.display, body: c.body };
   for (const k of Object.keys(own)) if (own[k] === undefined) delete own[k];
-  const base = STYLE_MAP[S.palette] || STYLE_MAP.terrafold;
+  const base = STYLE_MAP.nordic;
   // Light / Dark mode (free on every plan): only steps in when the look is the other way round,
   // and the customer's own backdrop colours still win.
   const m = S.mode && (S.mode === 'dark') !== !!base.dark ? MODE[S.mode] : null;
   return customise(base, m ? { ...m, ...own } : own);
 };
-const surface = () => (!GLOBES[S.globe] ? 'relief' : !isPro() && GLOBES[S.globe].pro ? 'satellite' : S.globe);
+// One globe for everyone (Mikey, 2026-12-09): the sculpted Plaster globe. Lite styles it with Light/Dark,
+// Pro with the full colour sliders.
+const surface = () => 'relief';
 
 function applyTheme() {
   const p = pal(), r = app.style;
