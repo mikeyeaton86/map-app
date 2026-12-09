@@ -415,17 +415,12 @@ if (uMix < 0.999) {
   // top-to-bottom wave; the new surface blooms in behind a pearly seam that sparkles.
   float la = (vMapUv.y - 0.5) * 3.14159265, lo = vMapUv.x * 6.2831853;
   vec3 sp = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
-  float n = clamp((tfF(sp * 2.6 + vec3(0.0, uTime * 0.12, 0.0)) - 0.22) / 0.56, 0.0, 1.0);
-  float s = 0.62 * n + 0.38 * (0.5 - 0.5 * sp.y);
-  float edge = uMix * 1.36 - 0.18;
-  float k = smoothstep(edge + 0.045, edge - 0.045, s);
+  float n = clamp((tfF(sp * 1.35 + vec3(0.0, uTime * 0.04, 0.0)) - 0.25) / 0.5, 0.0, 1.0);
+  float s = 0.55 * n + 0.45 * (0.5 - 0.5 * sp.y);
+  float edge = uMix * 1.6 - 0.3;
+  float k = smoothstep(edge + 0.16, edge - 0.16, s);
   vec4 pv = texture2D(uPrev, vMapUv);
   diffuseColor.rgb = mix(pv.rgb, diffuseColor.rgb, k);
-  float band = exp(-pow((s - edge) / 0.04, 2.0));
-  float tw = tfH(floor(vec3(vMapUv * vec2(1600.0, 800.0), 1.0)));
-  float spark = step(0.985, tw) * (0.55 + 0.45 * sin(uTime * 9.0 + tw * 200.0));
-  dGlow = uGlowC * band * (0.55 + spark * 3.0);
-  diffuseColor.rgb += band * 0.06;
 }
 if (uOn > 0.5) {
   float lm = smoothstep(0.3, 0.7, texture2D(uMask, uRect.xy + vMapUv * uRect.zw).r);
@@ -470,11 +465,12 @@ totalEmissiveRadiance += dGlow;`);
     if (!rc.uMask.value) { this._maskP ||= this.landMask(); rc.uMask.value = await this._maskP; }
     const b = this.baked || { land, sea }, lin = (h) => new THREE.Color(h);
     const d = (to, from) => { const a = lin(to), f = lin(from), q = (x, y) => x / Math.max(y, 0.02); return new THREE.Vector3(q(a.r, f.r), q(a.g, f.g), q(a.b, f.b)); };
-    rc.uLandD.value.copy(d(land, b.land)); rc.uSeaD.value.copy(d(sea, b.sea));
+    this._landD = d(land, b.land); this._seaD = d(sea, b.sea);
+    if (!(performance.now() < (this.glideUntil || 0))) { rc.uLandD.value.copy(this._landD); rc.uSeaD.value.copy(this._seaD); }
     rc.uLandTo.value.set(land); rc.uSeaTo.value.set(sea);
     rc.uLandAmt.value = tintLand; rc.uSeaAmt.value = tintSea;
     rc.uSat.value = this.surface === 'satellite' ? 1 : 0;
-    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.distanceToSquared(ONE) + rc.uSeaD.value.distanceToSquared(ONE) > 1e-7 ? 1 : 0);
+    rc.uOn.value = rc.uSat.value ? (tintLand || tintSea || rc.uLift.value > 0 ? 1 : 0) : (rc.uLandD.value.distanceToSquared(ONE) + rc.uSeaD.value.distanceToSquared(ONE) + this._landD.distanceToSquared(ONE) + this._seaD.distanceToSquared(ONE) > 1e-7 ? 1 : 0);
   }
 
   /** Earth / water fill opacity (0..1). Below 1 the globe turns see-through; outline lines stay solid. */
@@ -513,6 +509,7 @@ totalEmissiveRadiance += dGlow;`);
     }
     if (this._lineTo != null) { const d = this._lineTo - rc.uLineOn.value; rc.uLineOn.value = Math.abs(d) > 0.002 ? rc.uLineOn.value + d * k : this._lineTo; }
     rc.uTime.value = now / 1000;
+    if (this._landD && now < (this.glideUntil || 0) + 400) { const g = 1 - Math.exp(-dt * 3.2); rc.uLandD.value.lerp(this._landD, g); rc.uSeaD.value.lerp(this._seaD, g); }
     if (this.morph) {
       const t = Math.min(1, (now - this.morph.t0) / this.morph.dur);
       rc.uMix.value = t * t * (3 - 2 * t);
@@ -562,8 +559,7 @@ totalEmissiveRadiance += dGlow;`);
       if (old === painted) return;
       if (old && !this.reduced) {
         if (this.morph?.old && this.morph.old !== old) this.morph.old.dispose();
-        this.rc.uPrev.value = old; this.rc.uMix.value = 0; this.morph = { t0: performance.now(), dur: 2400, old };
-        if (pal?.accent) this.rc.uGlowC.value.set(pal.accent).lerp(new THREE.Color('#FFF4EA'), 0.62);
+        this.rc.uPrev.value = old; this.rc.uMix.value = 0; this.morph = { t0: performance.now(), dur: 1900, old };
       }
       // Painted styles skip tone mapping so palette colours land exactly as specified.
       m.map = this.painted; m.bumpMap = null; m.roughness = 1; m.toneMapped = false;

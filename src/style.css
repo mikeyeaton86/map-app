@@ -823,3 +823,11 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 @keyframes leadIn { from { opacity: 0; transform: translateY(-6px); } }
 .loc-sched { color: #F59A6A; }
 .stage:has(> .sheet:not([hidden])) .finder { right: calc(min(360px, 42cqw) + 36px); }
+
+/* Sample switches: the backdrop and map text colours glide instead of snapping. */
+@property --bg1 { syntax: '<color>'; inherits: true; initial-value: #F6F2EA; }
+@property --bg2 { syntax: '<color>'; inherits: true; initial-value: #E3DBCD; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #1F2420; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #A9573A; }
+@property --card { syntax: '<color>'; inherits: true; initial-value: #FFFFFF; }
+.app.is-gliding { transition: --bg1 1.3s ease, --bg2 1.3s ease, --ink .9s ease, --accent .9s ease, --card .9s ease; }

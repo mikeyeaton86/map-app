@@ -484,7 +484,14 @@ search.addEventListener('keydown', (e) => {
 results.addEventListener('pointerdown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pickHit(+li.dataset.i); } });
 search.addEventListener('blur', () => setTimeout(() => { hits = []; drawHits(); }, 150));
 
-$('#preset').addEventListener('change', (e) => { S = { ...fromPreset(e.target.value), plan: S.plan, mapId: S.mapId }; selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed(); });
+// Switching sample: colours glide across (globe and backdrop), terrain washes over, markers bloom back in turn.
+let glideT;
+$('#preset').addEventListener('change', (e) => {
+  S = { ...fromPreset(e.target.value), plan: S.plan, mapId: S.mapId }; selected = null;
+  globe.glideUntil = performance.now() + 1600; app.classList.add('is-gliding'); clearTimeout(glideT); glideT = setTimeout(() => app.classList.remove('is-gliding'), 1700);
+  save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed();
+  if (!globe.reduced) layer.rebirth(performance.now() + 500, 110);
+});
 for (const k of ['title', 'subtitle']) $(`#${k}`).addEventListener('input', (e) => { S[k] = e.target.value; save(); $('#tTitle').textContent = S.title; $('#tSub').textContent = S.subtitle; updateEmbed(); });
 
 // ---------- Editor: style ----------
