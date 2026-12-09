@@ -786,10 +786,13 @@ $$('.g-dots').forEach((n) => (n.style.background = 'radial-gradient(circle, rgba
 $$('.g-atlas').forEach((n) => (n.style.background = 'repeating-linear-gradient(0deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.08) 9px 10px), radial-gradient(circle at 35% 30%, #f3efe6, #d6cfc2)'));
 // Opening: get everything ready while the loader shows, then fade the globe in and glide slowly
 // to the map's places; markers drift in one by one once the camera is nearly there.
-globe.ready.then(async () => {
-  await globe.warm();
-  $('#loading').classList.add('done');
-  $('#gl').classList.add('is-in'); $('#markers').classList.add('is-in');
+// Failsafe: whatever goes wrong while loading (a texture, a slow device), the globe still appears.
+let revealed = false;
+const reveal = () => { if (revealed) return false; revealed = true; $('#loading').classList.add('done'); $('#gl').classList.add('is-in'); $('#markers').classList.add('is-in'); return true; };
+setTimeout(reveal, 12000);
+globe.ready.catch((e) => console.warn('globe textures', e)).then(async () => {
+  try { await Promise.race([globe.warm(), new Promise((r) => setTimeout(r, 6000))]); } catch (e) { console.warn('warm', e); }
+  if (!reveal()) return;
   if (globe.flat || !S.locations.length) { frameAll(); return; }
   let x = 0, y = 0, z = 0;
   for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }

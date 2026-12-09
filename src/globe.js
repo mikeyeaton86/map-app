@@ -187,10 +187,14 @@ export class Globe {
     // they still go sharp up close through the streamed tiles.
     const maxTex = this.renderer.capabilities.maxTextureSize;
     this.hiRes = maxTex >= 8192 && Math.min(screen.width, screen.height) >= 700 && Math.min(screen.width, screen.height) * devicePixelRatio >= 900;
+    // iOS/iPadOS Safari caps a canvas at 16.7M pixels and kills tabs that use too much memory, so
+    // touch devices paint at 4K (8192x4096 is 33.5M pixels and blanks or crashes the tab there).
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    this.paintHi = this.hiRes && !ios && !matchMedia('(pointer: coarse)').matches;
     const [day, topo] = await Promise.all(['tex/earth-blue-marble.jpg', 'tex/earth-topology.png'].map((f) => loadImage(this.base + f)));
     this.dayTex = this.texFrom(day);
     this.topoTex = this.texFrom(topo, false);
-    if (this.hiRes) {
+    if (this.paintHi) {
       // Upgrade to the 8K NASA Blue Marble once the first frame is up.
       loadImage(this.base + 'tex/earth-8k.jpg').then((img) => {
         const t = this.texFrom(img);
@@ -212,9 +216,10 @@ export class Globe {
   /** Paints an equirectangular texture for the relief and atlas styles in the given palette. */
   async paint(style, pal) {
     const polys = await this.landPolys().catch(() => null);
-    const W = this.hiRes ? 8192 : 4096, H = W / 2;
+    const W = this.paintHi ? 8192 : 4096, H = W / 2;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
+    if (!g) throw new Error('canvas unavailable');
     g.fillStyle = pal.sea; g.fillRect(0, 0, W, H);
     if (style === 'dots') return this.paintDots(c, g, W, H, pal, polys);
     const fancy = style === 'neon' || style === 'gradient' || style === 'foil' || style === 'watercolour';
@@ -226,7 +231,7 @@ export class Globe {
     if (style === 'watercolour') washes(g, W, H, pal.sea, 260, 0.06);
 
     // Land fill: hillshade (relief) or flat colour (atlas), clipped to the vector coastline.
-    const shade = style === 'relief' ? await (this._shade ||= loadImage(`${this.base}tex/relief-${this.hiRes ? 8 : 4}k.jpg`)).catch(() => null) : null;
+    const shade = style === 'relief' ? await (this._shade ||= loadImage(`${this.base}tex/relief-${this.paintHi ? 8 : 4}k.jpg`)).catch(() => null) : null;
     const path = new Path2D();
     if (polys) {
       for (const poly of polys) for (const ring of poly) {
@@ -411,7 +416,8 @@ if (uOn > 0.5) {
       this.atmo.visible = !this.flat; this.atmo.material.uniforms.col.value.set(pal.dark ? '#7f9cc0' : '#bcd3ea');
       this.amb.intensity = 1.1; this.key.intensity = 2.6; this.fill.intensity = 0.7;
     } else {
-      const painted = await this.paint(style, pal);
+      let painted;
+      try { painted = await this.paint(style, pal); } catch (e) { console.warn('paint failed, using satellite', e); if (this.surfaceToken === token) return this.setSurface('satellite', pal); return; }
       if (this.surfaceToken !== token) { painted.dispose(); return; }
       this.painted = painted;
       this.baked = { land: pal.land, sea: pal.sea };
