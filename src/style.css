@@ -528,3 +528,7 @@ details.more[open] summary::after { transform: rotate(45deg); }
   [data-finish="frosted"] :is(.mk-card, .mk-live, .mk-glyph) { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(255,255,255,.88); }
   .mk { will-change: transform; }
 }
+
+/* Cards fold to a dot and back with a soft transition instead of popping. */
+.mk > :not(.mk-dot) { transition: opacity .28s ease, transform .32s cubic-bezier(.2,.8,.2,1); }
+.mk .mk-dot { transition: transform .25s ease, background .25s; }

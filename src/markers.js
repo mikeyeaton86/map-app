@@ -45,7 +45,7 @@ export class MarkerLayer {
     this.globe = globe; this.el = el; this.onSelect = onSelect; this.base = base;
     this.items = [];
     this.tmp = {};
-    globe.onFrame((now) => this.update(now));
+    globe.onFrame((now, dt) => this.update(now, dt));
   }
 
   set(locs, styleFor, selectedId) {
@@ -101,44 +101,51 @@ export class MarkerLayer {
     for (const ex of this.extra || []) if (ex.ctx.canvas.isConnected) liveFrame(ex.key, ex.ctx, t);
   }
 
-  update(now) {
+  update(now, dt = 1 / 60) {
     this.renderLive(now);
     const g = this.globe, o = this.tmp, placed = [];
     const dist = g.dist();
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
-    // Selected first, then front-most, so the clearest markers win space.
-    list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || b.f - a.f);
-    list.forEach(({ it, x, y, f }, rank) => {
+    // Selected first, then cards that are already showing, then front-most, so cards don't trade places.
+    list.sort((a, b) => (b.it.loc.id === this.selectedId) - (a.it.loc.id === this.selectedId) || (!!a.it.compact - !!b.it.compact) || b.f - a.f);
+    const kv = 1 - Math.exp(-dt * 9), ks = 1 - Math.exp(-dt * 6);
+    list.forEach(({ it, x, y, f }) => {
       const vis = Math.min(1, Math.max(0, (f - 0.05) / 0.2));
       const n = it.node;
-      if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } it.px = null; return; }
+      if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } it.px = null; it.spd = 0; return; }
       n.hidden = false;
-      // Declutter: approximate footprint above the anchor.
+      // Declutter with hysteresis: a card must overlap clearly, for a moment, before it folds to a dot,
+      // and must be clearly free, for a moment, before it opens again. No flicker while you rotate.
       const w = (it.style === 'glyph' ? 44 : it.style === 'model' ? 90 : 120) * zoom, h = (it.style === 'model' ? 24 : 130) * zoom;
-      const box = { l: x - w / 2, r: x + w / 2, t: y - h, b: y };
       const sel = it.loc.id === this.selectedId;
-      const clash = !sel && placed.some((p) => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
-      if (!clash) placed.push(box);
-      n.classList.toggle('is-compact', clash);
-      if (it.video) { if (clash) it.video.pause(); else if (it.video.paused) it.video.play().catch(() => {}); }
-      // Tether sway: the card lags behind screen motion like it hangs on a thread.
-      if (it.px != null) it.vx = it.vx * 0.8 + (x - it.px) * 0.2;
+      const pad = it.compact ? 14 : -12;
+      const box = { l: x - w / 2 - pad, r: x + w / 2 + pad, t: y - h - pad, b: y + pad };
+      const clash = !sel && placed.some((q) => box.l < q.r && box.r > q.l && box.t < q.b && box.b > q.t);
+      if (clash !== !!it.compact) {
+        it.flipT = (it.flipT || 0) + dt;
+        if (it.flipT > (it.compact ? 0.35 : 0.18)) { it.compact = clash; it.flipT = 0; n.classList.toggle('is-compact', clash); if (it.video) { if (clash) it.video.pause(); else it.video.play().catch(() => {}); } }
+      } else it.flipT = 0;
+      if (!it.compact) placed.push({ l: x - w / 2, r: x + w / 2, t: y - h, b: y });
+      // Tether sway from smoothed screen speed (px per second), eased over time rather than per frame,
+      // so uneven frame times on iPad don't make the cards shiver.
+      if (it.px != null && dt > 0) it.spd += ((x - it.px) / dt - (it.spd || 0)) * kv;
       it.px = x;
-      it.sway += (Math.max(-26, Math.min(26, -it.vx * 2.2)) - it.sway) * 0.12;
+      const target = Math.max(-22, Math.min(22, -(it.spd || 0) * 0.03));
+      it.sway += (target - it.sway) * ks;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600));
-      const skew = Math.max(-9, Math.min(9, -it.vx * 0.35)), stretch = 1 + Math.min(0.08, Math.abs(it.vx) * 0.004);
-      n.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(3)}) skewX(${skew.toFixed(2)}deg) scaleX(${stretch.toFixed(3)})`;
-      // Only touch the DOM when a value actually changes: style writes are what cost frames on iPad.
-      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(1000 - rank);
+      const skew = Math.max(-5, Math.min(5, -(it.spd || 0) * 0.004));
+      n.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${(zoom * (0.6 + 0.4 * grow)).toFixed(4)}) skewX(${skew.toFixed(2)}deg)`;
+      // Only touch the DOM when a value actually changes.
+      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 100) * 2 + (it.compact ? 0 : 1));
       if (it._op !== op) { n.style.opacity = op; it._op = op; }
       if (it._zi !== zi) { n.style.zIndex = zi; it._zi = zi; }
       if (it.style === 'tether') {
-        const s = Math.round(it.sway * 2) / 2;
+        const s = it.sway.toFixed(1);
         if (it._sw !== s) {
           it._sw = s;
           n.style.setProperty('--sway', `${s}px`);
-          (it._path ||= n.querySelector('.mk-thread path')).setAttribute('d', `M40 90 Q ${40 + s * 0.2} 45 ${40 + s} 2`);
+          (it._path ||= n.querySelector('.mk-thread path')).setAttribute('d', `M40 90 Q ${(40 + it.sway * 0.2).toFixed(1)} 45 ${(40 + it.sway).toFixed(1)} 2`);
         }
       }
     });
