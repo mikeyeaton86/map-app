@@ -123,6 +123,7 @@ export class MarkerLayer {
     const zoom = Math.min(1.25, Math.max(0.72, 1.55 - dist * 0.24)) * (this.size || 1);
     const models = new Map((g.models || []).map((m) => [m.id, m]));
     if (models.size) g.scene.updateMatrixWorld();
+    this.measured = false;
     const list = this.items.map((it) => { g.project(it.v, o); return { it, x: o.x, y: o.y, f: o.facing, z: o.z }; });
     // Selected first, then markers already open, then the map's own order: a fixed priority, so nothing
     // trades places (or flickers) while the globe turns.
@@ -137,8 +138,9 @@ export class MarkerLayer {
       if (vis <= 0) { if (!n.hidden) { n.hidden = true; it.video?.pause(); } if (m) m.fade = 0; return; }
       n.hidden = false;
       const grow = Math.min(1, Math.max(0, (now - it.born) / 600)), sc = zoom * (0.6 + 0.4 * grow);
-      // Measure the real card once it has content (images load late), then re-check now and then.
-      if (!it.compact && grow >= 1 && (!it.bx || now - (it.mt || 0) > 4000)) { const bx = this.measure(it); if (bx) { if (it.style === 'tether') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
+      // Measure the real card when the globe is still, at most one card per frame and three times each
+      // (images load late). Measuring forces a layout, so it must never happen mid-spin.
+      if (!it.compact && grow >= 1 && !moving && (!it.bx || (it.mn < 3 && now - (it.mt || 0) > 1500)) && !this.measured) { this.measured = true; it.mn = (it.mn || 0) + 1; const bx = this.measure(it); if (bx) { if (it.style === 'tether') bx.b = Math.max(bx.b, 0); it.bx = bx; } it.mt = now; }
       const bx = it.bx || { l: -60, r: 60, t: it.style === 'model' ? 8 : -130, b: it.style === 'model' ? 34 : 6 };
       // Footprint on screen: the card or label, plus the 3D building when there is one.
       const fp = { l: x + bx.l * zoom, r: x + bx.r * zoom, t: y + bx.t * zoom, b: y + bx.b * zoom };
@@ -175,7 +177,7 @@ export class MarkerLayer {
       const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
       if (it._tf !== tf) { n.style.transform = tf; it._tf = tf; }
       // Only touch the DOM when a value actually changes.
-      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(500 + Math.round(f * 12) * 2 + (it.compact ? 0 : 1));
+      const op = (vis * grow).toFixed(2), zi = sel ? '9999' : String(900 - it.i * 2 + (it.compact ? 0 : 1));
       if (it._op !== op) { n.style.opacity = op; it._op = op; }
       if (it._zi !== zi) { n.style.zIndex = zi; it._zi = zi; }
     });

@@ -153,7 +153,8 @@ export class Spin {
     if (dt > 0) this.speed += (Math.hypot((this.lon - plon) * Math.cos(this.lat), this.lat - plat) / dt - this.speed) * (1 - Math.exp(-dt * 8));
     // Only when zoomed out: close in, even a small pull-back reads as a big lurch.
     const far = Math.min(1, Math.max(0, (this.r - 2.2) / 1.6));
-    const wantPull = g.reduced ? 0 : far * Math.min(0.05, Math.max(0, this.speed - 0.5) * 0.014);
+    // Pull-back is off: it shifted every card on screen mid-spin, which read as a stutter.
+    const wantPull = 0 * far;
     this.pull += (wantPull - this.pull) * (1 - Math.exp(-dt * (wantPull > this.pull ? 5 : 2.5)));
     const rr = this.r * (1 + this.pull), cl = Math.cos(this.lat);
     cam.position.set(rr * cl * Math.sin(this.lon), rr * Math.sin(this.lat), rr * cl * Math.cos(this.lon));
