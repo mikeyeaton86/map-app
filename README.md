@@ -15,6 +15,12 @@ npm run build    # static site in dist/
 Add `#embed` (or `?embed=1`) to the URL for the chrome-free embed view. `?config=<base64url JSON>`
 loads a map from the URL, which is what the generated embed code uses.
 
+## Hosted backend
+
+`npm run build && npm run server` runs the full product on http://localhost:8787: accounts, maps saved
+to your account, embeds by map ID (`/embed/<id>`), the Pro check on the server, allowed websites,
+shared analytics, team invites and Stripe billing. Setup, Stripe and deployment: [docs/backend.md](docs/backend.md).
+
 ## What's in it
 
 - **Globes**: Satellite (NASA Blue Marble at full 21600 x 10800 resolution: an 8K base on desktop,

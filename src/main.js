@@ -10,6 +10,7 @@ import { STYLES, STYLE_MAP, FONTS, FONT_CAT_NAMES, customise } from './styles.js
 import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
 import * as pro from './pro.js';
+import * as cloud from './cloud.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -27,6 +28,8 @@ function fromPreset(name) {
   return { ...DEFAULTS, preset: name, ...p, locations: p.locations.map((l) => ({ id: uid(), style: null, glyph: '★', ...l })) };
 }
 function load() {
+  // Hosted embed (/embed/<id>): the server already decided the map, its plan and what's allowed.
+  if (cloud.boot?.config) return { ...DEFAULTS, ...cloud.boot.config };
   try {
     const q = new URLSearchParams(location.search).get('config');
     if (q) return { ...DEFAULTS, ...JSON.parse(decodeURIComponent(escape(atob(q.replace(/-/g, '+').replace(/_/g, '/'))))) };
@@ -551,7 +554,7 @@ $('#labelLook').addEventListener('click', (e) => {
 });
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
-$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
+$('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; if (cloud.signedIn()) { if (b.dataset.v === 'pro' && !isPro()) startTrial(); return; } S.plan = b.dataset.v; trying = false; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
 document.addEventListener('click', (e) => {
   if (isPro()) return;
   const t = e.target.closest('[data-pro], .pro-only');
@@ -564,7 +567,9 @@ function startTrial() {
   applyTheme(); renderList($('.loc.is-open')?.dataset.id);
   toast('Previewing Pro. Try anything; your embed stays on Lite until you upgrade.');
 }
-$('#trialUpgrade').onclick = () => { trying = false; S.plan = 'pro'; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
+$('#trialUpgrade').onclick = () => {
+  if (cloud.signedIn() && cloud.cloud.me.billing) { const b = $('#acBuy [data-buy="month"]'); if (b && !$('#acBuy').hidden) { b.click(); return; } toast(cloud.isOwner() ? 'You are already on Pro.' : 'Ask the workspace owner to upgrade.'); return; }
+  if (cloud.cloud.on && !cloud.signedIn()) { openProPane(); toast('Create a free account first, then upgrade.'); $('#acEmail')?.focus(); return; } trying = false; S.plan = 'pro'; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); toast('Welcome to Pro. Everything you tried is now in your embed.'); };
 $('#trialEnd').onclick = () => { trying = false; syncControls(); renderScene(); syncCustom(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); toast('Back to Lite. Your Pro choices are kept for when you upgrade.'); };
 function toast(msg) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
@@ -836,7 +841,18 @@ function configParam() {
   const lite = { ...S, logo: S.logo?.src?.startsWith('data:') ? { ...S.logo, src: '' } : S.logo, locations: S.locations.map(({ video, ...l }) => (video?.startsWith('blob:') ? l : { ...l, video })) };
   return btoa(unescape(encodeURIComponent(JSON.stringify(lite)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+const hostedSrc = () => (cloud.cloud.on && S.cloudId ? `${location.origin}/embed/${S.cloudId}` : null);
 function updateEmbed() {
+  if (hostedSrc()) {
+    const id = `map-${S.cloudId}`;
+    $('#embedCode').value = `<div class="${id}" style="position:relative;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden">
+  <iframe src="${hostedSrc()}"
+    title="${esc(S.title)}" loading="lazy" allow="fullscreen; geolocation"
+    style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+</div>
+<style>@media (max-width:640px){.${id}{aspect-ratio:4/5!important}}</style>`;
+    return;
+  }
   const id = `map-${(S.title || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'embed'}`;
   $('#embedCode').value = `<div class="${id}" style="position:relative;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden">
   <iframe src="https://YOUR-MAP-HOST/?embed=1&config=${configParam().slice(0, 32)}…"
@@ -846,6 +862,12 @@ function updateEmbed() {
 <style>@media (max-width:640px){.${id}{aspect-ratio:4/5!important}}</style>`;
 }
 $('#copyEmbed').onclick = async () => {
+  if (hostedSrc()) {
+    await cloud.flush();
+    try { await navigator.clipboard.writeText($('#embedCode').value); $('#copyNote').textContent = 'Copied. Changes you make here show up on your site automatically.'; }
+    catch { $('#embedCode').select(); $('#copyNote').textContent = 'Select all and copy the code above.'; }
+    return;
+  }
   const full = $('#embedCode').value.replace(/config=[^"]*…/, `config=${configParam()}`);
   try { await navigator.clipboard.writeText(full); $('#copyNote').textContent = 'Copied. The map settings travel inside the link.'; }
   catch { $('#embedCode').value = full; $('#embedCode').select(); $('#copyNote').textContent = 'Select all and copy the code above.'; }
@@ -950,7 +972,7 @@ $('.editor .brand').addEventListener('click', () => { if (!mobile.matches && app
 $('.editor .brand').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !mobile.matches) { e.preventDefault(); setEdHidden(!app.classList.contains('ed-hidden')); } });
 addEventListener('keydown', (e) => { if (e.key === '\\' && !mobile.matches && app.dataset.mode === 'edit' && !e.target.closest('input, textarea, select, [contenteditable]')) setEdHidden(!app.classList.contains('ed-hidden')); });
 function applyMode() {
-  const embed = location.hash === '#embed' || new URLSearchParams(location.search).has('embed');
+  const embed = !!cloud.boot?.embed || location.hash === '#embed' || new URLSearchParams(location.search).has('embed');
   app.dataset.mode = embed ? 'embed' : 'edit';
   if (embed) stage.dataset.device = 'fit';
 }
@@ -972,13 +994,54 @@ pro.init({
   S: () => S, isPro, save, renderScene, renderList: (id) => renderList(id), syncControls, updateEmbed, select, selected: () => selected, frameAll, toast, startTrial,
   globe: () => globe, stage: () => stage, app: () => app, pal,
   newLocation: (l) => ({ id: uid(), style: null, glyph: '★', building: l.building || suggestFor(l.city), ...l }),
-  openMap(st) {
-    pro.onSave();
+  openMap(st, skipSave) {
+    if (!skipSave) pro.onSave();
     S = st ? { ...DEFAULTS, ...st } : { ...fromPreset('blank'), plan: S.plan, mapId: null };
+    if (cloud.ws()) S.plan = cloud.ws().clientPlan;
     selected = null; save(); syncControls(); renderList(); renderScene(); frameAll(); updateEmbed();
   },
 });
-if (app.dataset.mode === 'embed') pro.guard();
+if (app.dataset.mode === 'embed' && !S.hosted) pro.guard();
+if (cloud.boot?.notice === 'unlicensed') setTimeout(() => toast("This map isn't licensed for this website, so it shows the free version."), 1500);
+
+// ---------- Accounts (only when served by the Terrafold backend) ----------
+function openProPane() { app.classList.add('ed-open'); setEdHidden(false); $('.tab[data-tab="pro"]')?.click(); }
+function applyAccountPlan() {
+  const w = cloud.ws();
+  $('#plan').hidden = !!w;
+  if (w) { S.plan = w.clientPlan; trying = false; }
+}
+function refreshAll() { syncControls(); renderList(); renderScene(); renderSheet(); updateEmbed(); pro.sync(); }
+async function openFirstMap() {
+  let list = []; try { list = await cloud.listMaps(); } catch {}
+  const st = list[0] ? await cloud.loadMap(list[0].id).catch(() => null) : null;
+  S = st ? { ...DEFAULTS, ...st } : { ...fromPreset('blank'), mapId: null };
+  applyAccountPlan(); selected = null; save(); refreshAll(); frameAll(); ensure(S.models);
+}
+if (app.dataset.mode === 'edit') cloud.initAccount({
+  toast, openPane: openProPane,
+  async onAccount(kind) {
+    applyAccountPlan();
+    if (kind === 'switch') { await openFirstMap(); return; }
+    if (kind === 'in') {
+      // New account: keep the map they've been making. Existing workspace: open its latest map instead
+      // of adding this browser's draft to it.
+      let has = 0; try { has = (await cloud.listMaps()).length; } catch {}
+      if (has && !S.cloudId) { await openFirstMap(); toast('Signed in. Opened your latest map.'); return; }
+      save(); toast(cloud.canEdit() ? 'Signed in. This map now saves to your account.' : 'Signed in.');
+    }
+    refreshAll();
+  },
+}).then(async () => {
+  if (!cloud.signedIn()) return;
+  applyAccountPlan();
+  // Pick up a teammate's newer save of the open map.
+  if (S.cloudId) {
+    try { const st = await cloud.loadMap(S.cloudId); if (st.cloudAt > (S.cloudAt || 0)) { S = { ...DEFAULTS, ...st }; applyAccountPlan(); save(); refreshAll(); frameAll(); ensure(S.models); return; } }
+    catch (e) { if (e.status === 404) { delete S.cloudId; delete S.cloudAt; } }
+  }
+  refreshAll();
+});
 syncControls();
 renderList();
 renderScene();

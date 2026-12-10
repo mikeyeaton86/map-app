@@ -44,10 +44,10 @@ button { cursor: pointer; }
 .field { display: grid; gap: 5px; margin-bottom: 12px; }
 .field > span { font-size: 12px; color: var(--muted); }
 .field.inline { grid-template-columns: 110px 1fr auto; align-items: center; }
-input:not([type]), input[type="text"], input[type="url"], input[type="tel"], select, textarea {
+input:not([type]), input[type="text"], input[type="url"], input[type="tel"], input[type="email"], input[type="password"], select, textarea {
   width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 16px; min-height: 40px;
 }
-@media (min-width: 821px) { input:not([type]), input[type="text"], input[type="url"], input[type="tel"], select, textarea { font-size: 14px; } }
+@media (min-width: 821px) { input:not([type]), input[type="text"], input[type="url"], input[type="tel"], input[type="email"], input[type="password"], select, textarea { font-size: 14px; } }
 textarea { font: 12px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
 input[type="color"] { width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: var(--card); }
 input[type="range"] { accent-color: var(--accent); width: 100%; }
@@ -486,7 +486,7 @@ details.more[open] summary::after { transform: rotate(45deg); }
 .editor .pane h3 { font: 600 10.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8E897F; margin: 26px 0 12px; }
 .editor .pane h3:first-child { margin-top: 6px; }
 .editor .field > span { color: var(--muted); }
-.editor :is(input:not([type]), input[type="text"], input[type="url"], input[type="tel"], select, textarea) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.09); border-radius: 11px; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+.editor :is(input:not([type]), input[type="text"], input[type="url"], input[type="tel"], input[type="email"], input[type="password"], select, textarea) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.09); border-radius: 11px; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
 .editor :is(input, select, textarea):focus { outline: none; border-color: color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .editor select option { background: #1C1E21; }
 .editor .btn { background: linear-gradient(135deg, #F68E51, #E0582D); border: 0; color: #fff; font-weight: 600; box-shadow: 0 6px 18px rgba(240,122,66,.32), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s, box-shadow .15s; }
@@ -831,3 +831,11 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #A9573A; }
 @property --card { syntax: '<color>'; inherits: true; initial-value: #FFFFFF; }
 .app.is-gliding { transition: --bg1 1.3s ease, --bg2 1.3s ease, --ink .9s ease, --accent .9s ease, --card .9s ease; }
+
+/* Account (hosted backend) */
+.acct-form { display: grid; gap: 8px; margin: 6px 0 4px; }
+.acct-form .btn-row { align-items: center; margin: 2px 0 0; }
+.acct-who { display: grid; gap: 3px; margin: 6px 0 8px; }
+.acct-who b { font-size: 14px; } .acct-who small { color: var(--muted); font-size: 12px; }
+.acct-invite { color: var(--text, inherit); font-weight: 500; }
+.acct-note:empty, #acSaved:empty { display: none; }
