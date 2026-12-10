@@ -19,7 +19,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, modelFinish: 'original', modelColour: '#3D7BFF', showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -142,6 +142,7 @@ function renderScene() {
   const V = pro.visible(S.locations);
   globe.setRoutes(V, S.routes, pal().accent);
   globe.setModels(V.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
+  globe.setModelFinish(S.modelFinish || 'original', isPro() ? S.modelColour || '#3D7BFF' : '#3D7BFF');
   layer.label = S.label || DEFAULTS.label;
   layer.set(V.map(shown), styleFor, selected);
   layer.size = S.markerSize;
@@ -550,6 +551,14 @@ $('#labelLook').addEventListener('click', (e) => {
   S.label = { ...(S.label || DEFAULTS.label), look: b.dataset.v }; save(); syncControls(); renderScene(); updateEmbed();
 });
 choiceGroup($('#finishes'), Object.entries(FINISHES), 'finish', (k, n) => `<button data-v="${k}">${n}</button>`);
+// Building finish: original colours, solid white or black (chess pieces), or a brand colour (Pro).
+$('#modelFinish').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === 'custom' && !isPro()) { startTrial(); } S.modelFinish = b.dataset.v; save(); syncModelFinish(); globe.setModelFinish(S.modelFinish, S.modelColour || '#3D7BFF'); updateEmbed(); });
+$('#mfC').onclick = (e) => { if (!isPro()) startTrial(); colourPicker.open(e.currentTarget, S.modelColour || '#3D7BFF', (hex) => { S.modelColour = hex; save(); syncModelFinish(); globe.setModelFinish(S.modelFinish, hex); updateEmbed(); }); };
+function syncModelFinish() {
+  const v = S.modelFinish || 'original';
+  $('#modelFinish').querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
+  $('#mfRow').hidden = v !== 'custom'; $('#mfC').style.background = S.modelColour || '#3D7BFF';
+}
 // Plan switch, and a guard that stops Lite maps from picking Pro options.
 $('#plan').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.plan = b.dataset.v; trying = false; save(); syncControls(); renderScene(); renderList($('.loc.is-open')?.dataset.id); renderSheet(); updateEmbed(); });
 document.addEventListener('click', (e) => {
@@ -825,6 +834,7 @@ function syncControls() {
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }
   on('#plan', S.plan === 'lite' ? 'lite' : 'pro'); on('#projection', S.projection); on('#bldMode', S.landmarks ? 'landmarks' : 'own'); on('#routeStyle', S.routes.style); on('#background', S.background); on('#terrain', surface()); on('#device', stage.dataset.device);
   syncCustom();
+  syncModelFinish();
   $('#markerSize').value = S.markerSize; $('#routeArc').value = S.routes.arc;
   $('#routesShow').checked = S.routes.show; $('#routesAnimate').checked = S.routes.animate;
   $('#showTitle').checked = S.showTitle; $('#showRail').checked = S.showRail; $('#autoRotate').checked = S.autoRotate;

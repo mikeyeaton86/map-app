@@ -681,6 +681,32 @@ totalEmissiveRadiance += dGlow;`);
 
   // ---------- Real-scale models ----------
   /** Replay the rise for every model, one after another, starting at t0. */
+  /** One finish for every building: 'original', 'white', 'black' (chess pieces) or 'custom' (a brand colour).
+   *  Colours glide between finishes; alpha-cut textures (iron lattices) keep their cut-outs. */
+  setModelFinish(mode = 'original', colour = '#3D7BFF') {
+    this.mFinish = { mode, colour };
+    const want = mode === 'white' ? '#EEF1F4' : mode === 'black' ? '#0E0F12' : colour;
+    (this._mfTarget ||= new THREE.Color()).set(want);
+    for (const m of this.models) this.finishModel(m);
+  }
+  finishModel(m) {
+    const f = this.mFinish || { mode: 'original' }, on = f.mode !== 'original';
+    m.holder.traverse((o) => {
+      if (!o.isMesh) return;
+      const u = o.userData;
+      if (!u.orig) u.orig = o.material;
+      if (!on) { o.material = u.orig; return; }
+      if (!u.fin) {
+        const mm = u.orig.clone(), keep = mm.alphaTest > 0 || mm.transparent;
+        if (!keep) mm.map = null;
+        mm.vertexColors = false; if (mm.emissive) mm.emissive.set('#000000');
+        mm.color = new THREE.Color(this._mfColor ? this._mfColor : this._mfTarget); u.fin = mm; mm.needsUpdate = true;
+      }
+      const black = f.mode === 'black';
+      u.fin.roughness = black ? 0.32 : 0.55; u.fin.metalness = black ? 0.08 : 0;
+      o.material = u.fin;
+    });
+  }
   regrow(t0, gap = 140) { this.models.forEach((m, k) => { m.born = t0 + k * gap; }); }
   setModels(items, size = 1) {
     this.modelGroup.clear(); this.models = [];
@@ -700,6 +726,7 @@ totalEmissiveRadiance += dGlow;`);
       b.traverse((o) => { o.userData.locId = it.id; if (o.material && !o.material.envMap) { o.material.envMap = this.envTex; o.material.needsUpdate = true; } });
       this.modelGroup.add(base, holder);
       this.models.push({ base, holder, id: it.id, born: performance.now() + this.models.length * 90, n });
+      if (this.mFinish) this.finishModel(this.models[this.models.length - 1]);
     }
   }
 
@@ -850,6 +877,11 @@ totalEmissiveRadiance += dGlow;`);
       else up.copy(m.n).addScaledVector(camUp, 0.45).normalize();
       q.setFromUnitVectors(Y, up);
       m.holder.quaternion.copy(q);
+    }
+    // Building finish colours glide to their target.
+    if (this._mfTarget && this.mFinish?.mode !== 'original') {
+      const c = (this._mfColor ||= this._mfTarget.clone());
+      if (!c.equals(this._mfTarget)) { c.lerp(this._mfTarget, 1 - Math.exp(-dt * 5)); for (const m of this.models) m.holder.traverse((o) => { if (o.userData.fin) o.userData.fin.color.copy(c); }); }
     }
     for (const fn of this.listeners) fn(now, dt);
     this.renderer.render(this.scene, this.camera);
