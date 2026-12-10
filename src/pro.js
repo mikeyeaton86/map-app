@@ -4,6 +4,7 @@
 // and has a clear hook (webhook / endpoint) for the hosted version.
 import { CITIES } from './data.js';
 import { status } from './hours.js';
+import * as cloud from './cloud.js';
 
 let C; // context from main.js
 const $ = (s, r = document) => r.querySelector(s);
@@ -71,6 +72,9 @@ export const visible = (list) => list.filter((l) => scheduled(l) && passesFilter
 // ---------------------------------------------------------------- Analytics
 const statKey = () => `terrafold-stats:${S().mapId || 'default'}`;
 export function track(type, id) {
+  // Hosted embed: counted on the server, shared with the whole team.
+  if (S().hosted && S().cloudId) { cloud.beacon(S().cloudId, type, id); return; }
+  if (cloud.signedIn() && C.app().dataset.mode === 'edit') return; // your own editing isn't a visit
   const all = ls.get(statKey(), {}), d = today(), day = (all[d] ||= { v: 0 });
   if (type === 'view') day.v++; else { (day[type] ||= {}); day[type][id] = (day[type][id] || 0) + 1; }
   ls.set(statKey(), all);
@@ -93,10 +97,17 @@ function sampleStats(days) {
   }
   return out;
 }
-let statRange = 7, statSample = false;
-function drawStats() {
+let statRange = 7, statSample = false, statSeq = 0;
+const serverStats = () => cloud.signedIn() && S().cloudId && cloud.ws()?.features?.analytics;
+async function drawStats() {
   const box = $('#proStats'); if (!box) return;
-  const data = statSample ? sampleStats(statRange) : ls.get(statKey(), {});
+  let data;
+  if (statSample) data = sampleStats(statRange);
+  else if (serverStats()) {
+    const seq = ++statSeq;
+    try { data = await cloud.stats(S().cloudId, statRange); } catch (e) { data = {}; }
+    if (seq !== statSeq) return;
+  } else data = cloud.signedIn() ? {} : ls.get(statKey(), {});
   const days = [...Array(statRange)].map((_, i) => new Date(Date.now() - (statRange - 1 - i) * 864e5).toISOString().slice(0, 10));
   const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
   let views = 0, opens = 0, clicks = 0, leads = 0; const per = {};
@@ -357,18 +368,52 @@ function drawBrands() {
 
 // ---------------------------------------------------------------- Maps and team
 const MAPS = 'terrafold-maps';
+let conflictShown = 0;
 export function onSave() {
-  const s = S(); if (!s.mapId) s.mapId = Math.random().toString(36).slice(2, 9);
+  const s = S();
+  if (cloud.signedIn()) {
+    cloud.savedNote(cloud.canEdit() ? 'Saving…' : 'View only: changes stay in this browser.');
+    cloud.queueSave(s, {
+      onSaved: () => { cloud.savedNote(`Saved to your account ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`); try { localStorage.setItem('map-studio:v1', JSON.stringify(S())); } catch {} C.updateEmbed(); if ($('#mapList') && $('.pane[data-pane="pro"].is-on')) drawMaps(); },
+      onConflict: (m) => { if (Date.now() - conflictShown < 4000) return; conflictShown = Date.now(); C.toast('A teammate changed this map since you opened it. Showing their latest version.'); C.openMap({ ...m.config, cloudId: m.id, mapId: m.id, cloudAt: m.updated_at }, true); },
+      onError: (e) => { cloud.savedNote(e.message); C.toast(e.message); },
+    });
+    return;
+  }
+  if (!s.mapId) s.mapId = Math.random().toString(36).slice(2, 9);
   const maps = ls.get(MAPS, []), m = maps.find((x) => x.id === s.mapId), info = { id: s.mapId, name: s.title || 'Untitled map', updated: Date.now(), n: s.locations.length };
   if (m) Object.assign(m, info); else maps.unshift(info);
   ls.set(MAPS, maps); ls.set(`terrafold-map:${s.mapId}`, s);
   if ($('#mapList') && $('.pane[data-pane="pro"].is-on')) drawMaps();
 }
-function drawMaps() {
+let cloudMaps = [];
+async function drawMaps() {
+  if (cloud.signedIn()) {
+    try { cloudMaps = await cloud.listMaps(); } catch { cloudMaps = []; }
+    const cur = S().cloudId, edit = cloud.canEdit();
+    const list = cloudMaps.map((m) => ({ id: m.id, name: m.title || 'Untitled map', n: m.n_locations, updated: m.updated_at }));
+    if (!cur) list.unshift({ id: '', name: S().title || 'Untitled map', n: S().locations.length, updated: Date.now(), unsaved: true });
+    $('#mapList').innerHTML = list.map((m) => `<li data-id="${m.id}" class="${m.id === (cur || '') ? 'is-cur' : ''}"><span><b>${esc(m.name)}</b><small>${m.n} place${m.n === 1 ? '' : 's'} · ${m.unsaved ? 'not saved yet' : new Date(m.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${m.id === (cur || '') ? ' · open now' : ''}</small></span>${m.id === (cur || '') ? '' : '<button class="btn ghost" data-map="open">Open</button>'}${edit && m.id ? '<button class="link" data-map="dup">Duplicate</button>' : ''}${edit && m.id && m.id !== cur ? '<button class="link" data-map="del">Delete</button>' : ''}</li>`).join('');
+    const max = cloud.ws()?.limits?.maps; $('#mapNew').disabled = !edit;
+    $('#mapNew').title = max != null && cloudMaps.length >= max ? `Your plan holds ${max} map${max === 1 ? '' : 's'}` : '';
+    return;
+  }
   const maps = ls.get(MAPS, []).sort((a, b) => b.updated - a.updated), cur = S().mapId;
   $('#mapList').innerHTML = maps.map((m) => `<li data-id="${m.id}" class="${m.id === cur ? 'is-cur' : ''}"><span><b>${esc(m.name)}</b><small>${m.n} place${m.n === 1 ? '' : 's'} · ${new Date(m.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${m.id === cur ? ' · open now' : ''}</small></span>${m.id === cur ? '' : '<button class="btn ghost" data-map="open">Open</button>'}<button class="link" data-map="dup">Duplicate</button>${m.id === cur ? '' : '<button class="link" data-map="del">Delete</button>'}</li>`).join('');
 }
-function drawTeam() {
+let lastLink = null;
+async function drawTeam() {
+  if (cloud.signedIn()) {
+    let t; try { t = await cloud.team(); } catch (e) { $('#teamList').innerHTML = `<li class="hint">${esc(e.message)}</li>`; return; }
+    const owner = cloud.isOwner(), meId = cloud.cloud.me.user.id, role = (r) => (r === 'owner' ? 'Owner' : r === 'viewer' ? 'Can view' : 'Can edit');
+    $('#teamForm').hidden = !owner;
+    $('#teamList').innerHTML = t.members.map((m) => `<li data-uid="${m.id}"><span><b>${esc(m.id === meId ? `${m.name || m.email} (you)` : m.name || m.email)}</b><small>${m.name ? esc(m.email) + ' · ' : ''}${role(m.role)}</small></span>${owner && m.role !== 'owner' ? `<button class="link" data-team="role" data-to="${m.role === 'viewer' ? 'editor' : 'viewer'}">${m.role === 'viewer' ? 'Let edit' : 'Make view only'}</button><button class="link" data-team="rm">Remove</button>` : ''}${!owner && m.id === meId ? '<button class="link" data-team="leave">Leave</button>' : ''}</li>`).join('')
+      + t.invites.map((i) => `<li data-inv="${i.id}"><span><b>${esc(i.email)}</b><small>${role(i.role)} · Invite pending</small></span>${owner ? '<button class="link" data-team="cancel">Cancel</button>' : ''}</li>`).join('');
+    $('#teamHint').textContent = t.seats.max != null ? `${t.seats.used} of ${t.seats.max} seats used. Everyone on the team shares this workspace's plan and maps.` : 'Everyone on the team shares this workspace’s plan and maps.';
+    $('#teamLink')?.remove();
+    if (lastLink && t.invites.some((i) => i.email === lastLink.email)) $('#teamHint').insertAdjacentHTML('beforebegin', `<label class="field" id="teamLink"><span>Send ${esc(lastLink.email)} this link (works for 7 days)</span><input readonly value="${esc(lastLink.link)}" onfocus="this.select()"></label>`);
+    return;
+  }
   const team = ls.get('terrafold-team', []);
   $('#teamList').innerHTML = `<li><span><b>You</b><small>Owner</small></span></li>` + team.map((m, i) => `<li data-i="${i}"><span><b>${esc(m.email)}</b><small>${m.role === 'viewer' ? 'Can view' : 'Can edit'} · Invite pending</small></span><button class="link" data-team="del">Remove</button></li>`).join('');
 }
@@ -393,6 +438,10 @@ export function sync() {
   $('#lang').value = s.lang || 'en'; $('#domains').value = s.domains || ''; $('#anEndpoint').value = s.analytics?.endpoint || '';
   $('#shUrl').value = s.sheet?.url || ''; $('#shSync').checked = !!s.sheet?.sync;
   $('#shLast').textContent = s.sheet?.last ? `Last synced ${new Date(s.sheet.last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
+  const on = cloud.signedIn();
+  $('#stWhere').textContent = on ? (S().cloudId ? 'Counted on every site your map is embedded on, shared with your team.' : 'Counted once this map is saved to your account.') : cloud.cloud.on ? 'Sign in to count visits on every site your map is embedded on.' : "In this prototype they're counted in this browser.";
+  $('#domHint').textContent = on ? 'Checked by Terrafold’s server: on any other site the map shows the free version, and browsers refuse to frame the Pro version anywhere else. Subdomains are included.' : 'Copied onto any other site, the embed falls back to the free version. Subdomains are included.';
+  if (!on) { $('#teamForm').hidden = false; $('#teamHint').textContent = cloud.cloud.on ? 'Sign in to invite people. They get an email with a link to join.' : 'In the prototype, invites are listed here and go out once Terrafold accounts are live.'; }
   drawStats(); drawBrands(); drawMaps(); drawTeam();
 }
 function bindPane() {
@@ -407,7 +456,7 @@ function bindPane() {
   // Analytics range and sample data
   $('#stRange').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; statRange = +b.dataset.v; $$('#stRange [data-v]').forEach((x) => x.classList.toggle('is-on', x === b)); drawStats(); });
   $('#stSample').addEventListener('change', (e) => { statSample = e.target.checked; drawStats(); });
-  $('#stReset').onclick = () => { localStorage.removeItem(statKey()); drawStats(); };
+  $('#stReset').onclick = async () => { if (serverStats()) { if (!confirmTwice($('#stReset'))) return; await cloud.resetStats(S().cloudId).catch((e) => C.toast(e.message)); } else localStorage.removeItem(statKey()); drawStats(); };
   // Import
   const run = (text, from) => { if (!pro()) C.startTrial(); const rows = parseCSV(text); if (rows.length < 2) { note('That file has no rows under the header.'); return; } const { locations, missed } = rowsToLocations(rows); if (!locations.length) { note('No locations found. The first row should be headers such as name, city, lat, lon.'); return; } applyImport(locations, $('#imMode [data-v].is-on')?.dataset.v || 'replace'); C.frameAll(); note(`Imported ${locations.length} location${locations.length === 1 ? '' : 's'} from ${from}.${missed.length ? ` Skipped ${missed.join(', ')}: add lat and lon columns for places outside the built-in city list.` : ''}`); };
   $('#imFile').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) run(await f.text(), f.name); });
@@ -437,21 +486,67 @@ function bindPane() {
     C.save(); C.syncControls(); C.renderScene(); C.updateEmbed(); C.toast(`Applied "${kit.name}".`);
   });
   // Maps
-  $('#mapNew').onclick = () => { if (!pro() && ls.get(MAPS, []).length >= 1) { C.startTrial(); } C.openMap(null); drawMaps(); };
+  $('#mapNew').onclick = () => {
+    if (cloud.signedIn()) {
+      const max = cloud.ws()?.limits?.maps;
+      if (max != null && cloudMaps.length >= max) { C.toast(`Your plan holds ${max} map${max === 1 ? '' : 's'}. Upgrade to Pro for more.`); return; }
+      cloud.flush().then(() => { C.openMap(null); drawMaps(); }); return;
+    } if (!pro() && ls.get(MAPS, []).length >= 1) { C.startTrial(); } C.openMap(null); drawMaps(); };
   $('#mapList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-map]'); if (!b) return; const id = b.closest('li').dataset.id;
+    if (cloud.signedIn()) { cloudMapAction(b, id); return; }
     if (b.dataset.map === 'open') { const st = ls.get(`terrafold-map:${id}`); if (st) C.openMap(st); }
     if (b.dataset.map === 'dup') { if (!pro()) C.startTrial(); const st = ls.get(`terrafold-map:${id}`); if (st) C.openMap({ ...st, mapId: null, title: `${st.title} (copy)` }); }
     if (b.dataset.map === 'del') { if (b.dataset.sure) { ls.set(MAPS, ls.get(MAPS, []).filter((m) => m.id !== id)); localStorage.removeItem(`terrafold-map:${id}`); localStorage.removeItem(`terrafold-stats:${id}`); } else { b.dataset.sure = 1; b.textContent = 'Delete for good?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 3000); return; } }
     drawMaps();
   });
   // Team
-  $('#teamForm').addEventListener('submit', (e) => {
-    e.preventDefault(); if (!pro()) C.startTrial();
+  $('#teamForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (cloud.signedIn()) {
+      const email = $('#teamEmail').value.trim();
+      try {
+        const r = await cloud.invite(email, $('#teamRole').value); $('#teamEmail').value = '';
+        if (r.emailed) C.toast(`Invite sent to ${email}.`);
+        else { lastLink = { email, link: r.link }; try { await navigator.clipboard.writeText(r.link); C.toast('Invite link copied. Send it to them; it works for 7 days.'); } catch {} }
+      } catch (err) { C.toast(err.message); }
+      drawTeam(); return;
+    }
+    if (cloud.cloud.on) { C.toast('Sign in first to invite people.'); $('#acEmail')?.focus(); return; }
+    if (!pro()) C.startTrial();
     const email = $('#teamEmail').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { C.toast('Enter an email address.'); return; }
     const team = ls.get('terrafold-team', []); team.push({ email, role: $('#teamRole').value }); ls.set('terrafold-team', team); $('#teamEmail').value = ''; drawTeam();
   });
-  $('#teamList').addEventListener('click', (e) => { const b = e.target.closest('[data-team]'); if (!b) return; const team = ls.get('terrafold-team', []); team.splice(+b.closest('li').dataset.i, 1); ls.set('terrafold-team', team); drawTeam(); });
+  $('#teamList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-team]'); if (!b) return;
+    if (cloud.signedIn()) {
+      const li = b.closest('li'), act = b.dataset.team;
+      if (['rm', 'leave'].includes(act) && !confirmTwice(b)) return;
+      try {
+        if (act === 'cancel') await cloud.cancelInvite(li.dataset.inv);
+        if (act === 'rm') await cloud.removeMember(li.dataset.uid);
+        if (act === 'role') await cloud.setRole(li.dataset.uid, b.dataset.to);
+        if (act === 'leave') { await cloud.removeMember(li.dataset.uid); location.reload(); return; }
+      } catch (err) { C.toast(err.message); }
+      drawTeam(); return;
+    }
+    const team = ls.get('terrafold-team', []); team.splice(+b.closest('li').dataset.i, 1); ls.set('terrafold-team', team); drawTeam(); });
+}
+
+/** First click arms the button ("…for good?"), second click within 3s confirms. */
+function confirmTwice(b) {
+  if (b.dataset.sure) return true;
+  const label = b.textContent; b.dataset.sure = 1; b.textContent = 'Sure? Click again';
+  setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = label; } }, 3000);
+  return false;
+}
+async function cloudMapAction(b, id) {
+  try {
+    if (b.dataset.map === 'open') { await cloud.flush(); C.openMap(id ? await cloud.loadMap(id) : null, true); }
+    if (b.dataset.map === 'dup') { await cloud.flush(); await cloud.copyMap(id); C.toast('Duplicated.'); }
+    if (b.dataset.map === 'del') { if (!confirmTwice(b)) return; await cloud.deleteMap(id); }
+  } catch (e) { C.toast(e.message); }
+  drawMaps();
 }
 
 // ---------------------------------------------------------------- Wiring

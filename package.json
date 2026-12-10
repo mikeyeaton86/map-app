@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
+    "start": "NODE_ENV=production node --disable-warning=ExperimentalWarning server/index.js",
+    "test:server": "node --disable-warning=ExperimentalWarning --test server/test/*.test.js"
   },
   "dependencies": {
     "@fontsource/abril-fatface": "^5.3.1",
@@ -71,6 +74,9 @@
     "@fontsource/work-sans": "^5.3.1",
     "@fontsource/yellowtail": "^5.3.1",
     "@fontsource/young-serif": "^5.3.1",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.24",
+    "stripe": "^23.3.0",
     "three": "0.170.0",
     "topojson-client": "^3.1.0",
     "tz-lookup": "^6.1.25",
@@ -78,5 +84,8 @@
   },
   "devDependencies": {
     "vite": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
