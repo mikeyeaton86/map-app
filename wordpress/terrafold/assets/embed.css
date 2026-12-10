@@ -1,0 +1,38 @@
+/* Terrafold map embed: aspect ratio by default, or a fixed height; separate sizes on phones. */
+.terrafold-embed {
+	position: relative;
+	width: 100%;
+	aspect-ratio: var(--terrafold-ratio, 16 / 10);
+	border-radius: var(--terrafold-radius, 12px);
+	overflow: hidden;
+	background: #f4efe6;
+}
+.terrafold-embed.has-height {
+	aspect-ratio: auto;
+	height: var(--terrafold-height);
+}
+.terrafold-embed iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	display: block;
+}
+@media (max-width: 640px) {
+	.terrafold-embed:not(.has-mobile-height) {
+		aspect-ratio: var(--terrafold-ratio-mobile, 4 / 5);
+		height: auto;
+	}
+	.terrafold-embed.has-mobile-height {
+		aspect-ratio: auto;
+		height: var(--terrafold-height-mobile);
+	}
+}
+.terrafold-embed-missing {
+	padding: 1em;
+	border: 1px dashed #a9573a;
+	border-radius: 8px;
+	color: #7a3f2a;
+	font-size: 0.9em;
+}

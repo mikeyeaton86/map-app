@@ -27,6 +27,7 @@ For editor work with hot reload, run `npm run server` and `npm run dev` side by 
 | Allowed websites | For Pro maps with sites listed, the embed is Pro only when the host page is on the list, and it is sent with `Content-Security-Policy: frame-ancestors <those sites>` so browsers refuse to show it anywhere else. Other sites get the Lite version. |
 | Shared analytics | Embeds send views, place opens and button clicks to `/api/e`; counts are stored per map, day and place, and every teammate sees the same numbers. Pro only (Lite visits are still counted, so they show up after upgrading). |
 | Team | Owners invite by email (Pro: 3 seats, Agency: 10). The invite link works for 7 days, only for that email. Roles: owner, can edit, can view. People can belong to several workspaces and switch between them. |
+| Connected websites | The WordPress plugin sends an admin to `/connect` (sign in, pick workspace, Allow). The site gets a 10-minute one-time code, swaps it server to server at `POST /api/connect/token` for a token, and uses that token only for `GET /api/site/maps` (map names, and whether that site is on each map's allowed list). Sites are listed under Maps and team, where they can be disconnected. See `wordpress/README.md`. |
 | Billing | Stripe Checkout to subscribe, Stripe Customer Portal to change plan, card or cancel. Webhooks keep the plan in sync. |
 
 Plan limits live in `server/plans.js`. **Prices are not in the code**: each paid plan points at Stripe

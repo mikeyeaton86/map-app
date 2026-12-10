@@ -95,6 +95,8 @@ export const invite = (email, role) => api('POST', '/team/invites', { email, rol
 export const cancelInvite = (id) => api('DELETE', `/team/invites/${id}`);
 export const removeMember = (id) => api('DELETE', `/team/members/${id}`);
 export const setRole = (id, role) => api('PATCH', `/team/members/${id}`, { role });
+export const sites = () => api('GET', '/sites');
+export const removeSite = (id) => api('DELETE', `/sites/${id}`);
 
 // ---------------------------------------------------------------- Account panel
 const inviteTok = new URLSearchParams(location.search).get('invite');

@@ -1,0 +1,33 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "terrafold/map",
+	"version": "0.1.0",
+	"title": "Terrafold Map",
+	"category": "embed",
+	"icon": "location-alt",
+	"description": "An interactive 3D globe or map from your Terrafold account. Changes you make in Terrafold show up here automatically.",
+	"keywords": [ "map", "globe", "locations", "stores", "tour" ],
+	"textdomain": "terrafold",
+	"attributes": {
+		"mapId": { "type": "string", "default": "" },
+		"mapTitle": { "type": "string", "default": "" },
+		"sizing": { "type": "string", "enum": [ "ratio", "height" ], "default": "ratio" },
+		"ratio": { "type": "string", "default": "16/10" },
+		"mobileRatio": { "type": "string", "default": "4/5" },
+		"height": { "type": "number", "default": 600 },
+		"mobileHeight": { "type": "number", "default": 480 },
+		"radius": { "type": "number", "default": 12 },
+		"title": { "type": "string", "default": "" },
+		"lazy": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": { "margin": true }
+	},
+	"example": { "attributes": { "mapId": "" } },
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./editor.css",
+	"style": "terrafold-embed"
+}
