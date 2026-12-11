@@ -29,6 +29,10 @@ export class Spin {
     this.el.addEventListener('pointerup', (e) => this.up(e));
     this.el.addEventListener('pointercancel', (e) => this.up(e));
     this.el.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+    // Safari on a Mac sends trackpad pinches as gesture events, not wheel events.
+    this.el.addEventListener('gesturestart', (e) => { if (!this.on) return; e.preventDefault(); if (!this.dragging && !this.coasting) this.sync(true); if (this.g.flight) this.g.flight = null; this.gst = this.tr - 1; }, { passive: false });
+    this.el.addEventListener('gesturechange', (e) => { if (!this.on || this.gst == null) return; e.preventDefault(); this.tr = clamp(1 + this.gst / Math.max(e.scale, 0.01), MIN_R, MAX_R); }, { passive: false });
+    this.el.addEventListener('gestureend', (e) => { e.preventDefault(); this.gst = null; }, { passive: false });
   }
 
   get on() { return !this.g.flat; }
@@ -128,7 +132,8 @@ export class Spin {
     if (!this.dragging && !this.coasting) this.sync(true);
     if (this.g.flight) this.g.flight = null;
     const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * 0.0028), MIN_R, MAX_R);
+    // Chrome and Firefox send a trackpad pinch as a wheel with ctrlKey and small deltas: give it more pull.
+    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * (e.ctrlKey ? 0.022 : 0.0055)), MIN_R, MAX_R);
   }
 
   /** Zoom by a factor on altitude, eased (used by the + / − buttons). */
