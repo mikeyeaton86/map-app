@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE TABLE IF NOT EXISTS workspaces (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, owner_id TEXT NOT NULL REFERENCES users(id),
-  plan TEXT NOT NULL DEFAULT 'lite', stripe_customer_id TEXT UNIQUE, stripe_subscription_id TEXT,
+  plan TEXT NOT NULL DEFAULT 'lite', billing_customer_id TEXT UNIQUE, billing_subscription_id TEXT,
   sub_status TEXT, period_end INTEGER, created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS members (
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS connect_codes (
   code_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, url TEXT NOT NULL, expires_at INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 `;
 
 export const newId = (n = 12) => {
@@ -93,10 +93,10 @@ export function openDb(path = process.env.DATABASE_PATH || 'data/terrafold.db') 
       return id;
     },
     workspace: (id) => q('SELECT * FROM workspaces WHERE id = ?').get(id),
-    workspaceByCustomer: (cus) => q('SELECT * FROM workspaces WHERE stripe_customer_id = ?').get(cus),
-    setCustomer: (wsId, cus) => q('UPDATE workspaces SET stripe_customer_id = ? WHERE id = ?').run(cus, wsId),
+    workspaceByCustomer: (cus) => q('SELECT * FROM workspaces WHERE billing_customer_id = ?').get(cus),
+    setCustomer: (wsId, cus) => q('UPDATE workspaces SET billing_customer_id = ? WHERE id = ?').run(cus, wsId),
     setSubscription(wsId, { plan, subscriptionId, status, periodEnd }) {
-      q('UPDATE workspaces SET plan = ?, stripe_subscription_id = ?, sub_status = ?, period_end = ? WHERE id = ?').run(plan, subscriptionId, status, periodEnd, wsId);
+      q('UPDATE workspaces SET plan = ?, billing_subscription_id = ?, sub_status = ?, period_end = ? WHERE id = ?').run(plan, subscriptionId, status, periodEnd, wsId);
     },
     workspacesFor: (userId) => q(`SELECT w.id, w.name, w.plan, m.role FROM members m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ? ORDER BY m.created_at`).all(userId),
     membership: (wsId, userId) => q('SELECT role FROM members WHERE workspace_id = ? AND user_id = ?').get(wsId, userId),
@@ -168,9 +168,10 @@ export function openDb(path = process.env.DATABASE_PATH || 'data/terrafold.db') 
     sites: (wsId) => q('SELECT id, url, host, created_at, last_used_at FROM sites WHERE workspace_id = ? ORDER BY created_at').all(wsId),
     deleteSite: (wsId, id) => q('DELETE FROM sites WHERE workspace_id = ? AND id = ?').run(wsId, id),
 
-    // ---- Stripe webhook idempotency
-    seenStripeEvent(id) {
-      try { q('INSERT INTO stripe_events VALUES (?, ?)').run(id, now()); return false; } catch { return true; }
+    // ---- Billing webhook idempotency (Paddle event ids)
+    seenBillingEvent(id) {
+      try { q('INSERT INTO billing_events VALUES (?, ?)').run(id, now()); return false; } catch { return true; }
     },
+    forgetBillingEvent: (id) => q('DELETE FROM billing_events WHERE id = ?').run(id),
   };
 }

@@ -1,30 +1,30 @@
-// API tests: run with `npm run test:server`. In-memory database, fake mailer, Stripe with stubbed calls.
+// API tests: run with `npm run test:server`. In-memory database, fake mailer, fake Paddle API.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import Stripe from 'stripe';
+import { signWebhook, verifyWebhook } from '../paddle.js';
 import { openDb } from '../db.js';
 import { createApp, parseDomains, hostAllowed } from '../app.js';
 
-process.env.STRIPE_PRICE_PRO_MONTH = 'price_pro_m';
-process.env.STRIPE_PRICE_PRO_YEAR = 'price_pro_y';
-process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
 const { PLANS } = await import('../plans.js');
-PLANS.pro.prices = { month: 'price_pro_m', year: 'price_pro_y' }; // plans.js read env at import
+PLANS.pro.prices = { month: 'pri_pro_m', year: 'pri_pro_y' }; // plans.js reads env at import
+PLANS.agency.prices = { month: 'pri_agency_m', year: undefined };
+const SECRET = 'pdl_ntfset_test';
 
 const BASE = 'http://localhost:8787';
 const sent = [];
 const mailer = { enabled: true, async send(m) { sent.push(m); return { sent: true }; } };
-const stripe = new Stripe('sk_test_dummy');
 const subs = new Map(), created = [];
-stripe.subscriptions.retrieve = async (id) => subs.get(id);
-stripe.customers.create = async (p) => { created.push(['customer', p]); return { id: 'cus_1' }; };
-stripe.checkout.sessions.create = async (p) => { created.push(['checkout', p]); return { url: 'https://checkout.stripe.test/s' }; };
-stripe.billingPortal.sessions.create = async () => ({ url: 'https://billing.stripe.test/p' });
-stripe.prices.retrieve = async (id) => ({ id, unit_amount: id.endsWith('y') ? 29000 : 2900, currency: 'usd' });
+const paddle = {
+  env: 'sandbox',
+  async createTransaction(p) { created.push(['txn', p]); return { id: 'txn_1', status: 'draft' }; },
+  async getSubscription(id) { return subs.get(id); },
+  async getPrice(id) { return { id, unit_price: { amount: id.startsWith('pri_agency') ? '12900' : id.endsWith('y') ? '29000' : '2900', currency_code: 'USD' } }; },
+  async portalSession(cus, ids) { created.push(['portal', cus, ids]); return { urls: { general: { overview: 'https://customer-portal.paddle.test/x' } } }; },
+};
 
 let db, app;
 const html = '<!doctype html><html><head><title>Terrafold</title><script type="module" src="./assets/index.js"></script></head><body></body></html>';
-before(() => { db = openDb(':memory:'); app = createApp({ db, stripe, mailer, appUrl: BASE, playerHtml: () => html, log: { info() {}, warn() {}, error: console.error } }); });
+before(() => { db = openDb(':memory:'); app = createApp({ db, paddle, paddleClient: 'test_client_token', webhookSecret: SECRET, mailer, appUrl: BASE, playerHtml: () => html, log: { info() {}, warn() {}, error: console.error } }); });
 
 /** A browser: keeps its cookie, sends JSON from our own origin. */
 function client() {
@@ -40,10 +40,9 @@ function client() {
 const cfg = (n = 2, extra = {}) => ({ title: 'Tour', locations: Array.from({ length: n }, (_, i) => ({ id: `l${i}`, name: `Place ${i}`, lat: i, lon: i })), ...extra });
 async function signedUp(email, name = 'Ann') { const c = client(); const r = await c.post('/api/auth/signup', { email, password: 'correct horse battery', name }); assert.equal(r.status, 201, JSON.stringify(r.body)); return c; }
 function goPro(wsId, sub = 'sub_' + wsId) { db.setCustomer(wsId, 'cus_' + wsId); db.setSubscription(wsId, { plan: 'pro', subscriptionId: sub, status: 'active', periodEnd: Date.now() + 30 * 864e5 }); }
-async function webhook(event) {
+async function webhook(event, sig) {
   const payload = JSON.stringify(event);
-  const sig = stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
-  return app.request('/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': sig, 'content-type': 'application/json' }, body: payload });
+  return app.request('/api/paddle/webhook', { method: 'POST', headers: { 'paddle-signature': sig || signWebhook(payload, SECRET), 'content-type': 'application/json' }, body: payload });
 }
 
 test('domain parsing', () => {
@@ -183,33 +182,58 @@ test('team: invite by email, accept, roles, seats, removal', async () => {
   assert.notEqual((await ed.get('/api/me')).body.workspace.id, ws);
 });
 
-test('billing: checkout, signed webhooks switch the plan, bad signatures rejected', async () => {
+test('paddle signature check', () => {
+  const body = '{"a":1}', now = Date.now();
+  assert.ok(verifyWebhook(body, signWebhook(body, SECRET), SECRET));
+  assert.ok(!verifyWebhook(body + ' ', signWebhook(body, SECRET), SECRET), 'body changed');
+  assert.ok(!verifyWebhook(body, signWebhook(body, 'other'), SECRET), 'wrong secret');
+  assert.ok(!verifyWebhook(body, signWebhook(body, SECRET, Math.floor(now / 1000) - 3600), SECRET), 'replayed an hour later');
+  assert.ok(verifyWebhook(body, `ts=1;h1=00;${signWebhook(body, SECRET).split(';')[1]}`.replace('ts=1;', `ts=${Math.floor(now / 1000)};`), SECRET), 'any h1 may match (secret rotation)');
+});
+
+test('billing: Paddle checkout, signed webhooks switch the plan, bad signatures rejected', async () => {
   const c = await signedUp('pay@example.com');
   const ws = (await c.get('/api/me')).body.workspace.id;
+  assert.deepEqual((await c.get('/api/me')).body.billing, { provider: 'paddle', env: 'sandbox', token: 'test_client_token' });
   const co = await c.post('/api/billing/checkout', { plan: 'pro', interval: 'year' });
-  assert.equal(co.body.url, 'https://checkout.stripe.test/s');
-  const session = created.findLast(([k]) => k === 'checkout')[1];
-  assert.equal(session.line_items[0].price, 'price_pro_y');
-  assert.equal(session.client_reference_id, ws);
+  assert.deepEqual(co.body, { transactionId: 'txn_1' });
+  const txn = created.findLast(([k]) => k === 'txn')[1];
+  assert.equal(txn.priceId, 'pri_pro_y');
+  assert.deepEqual(txn.customData, { workspace_id: ws });
+  assert.equal((await c.post('/api/billing/checkout', { plan: 'agency', interval: 'year' })).status, 503, 'no yearly Agency price set');
+  assert.equal((await c.post('/api/billing/portal', {})).status, 404, 'no customer yet');
 
-  subs.set('sub_9', { id: 'sub_9', customer: 'cus_1', status: 'active', metadata: { workspace_id: ws }, items: { data: [{ price: { id: 'price_pro_y' }, current_period_end: 1900000000 }] } });
-  assert.equal((await webhook({ id: 'evt_1', type: 'checkout.session.completed', data: { object: { mode: 'subscription', subscription: 'sub_9', customer: 'cus_1', client_reference_id: ws } } })).status, 200);
+  subs.set('sub_9', { id: 'sub_9', customer_id: 'ctm_1', status: 'active', custom_data: { workspace_id: ws }, items: [{ price: { id: 'pri_pro_y' } }], current_billing_period: { ends_at: '2030-03-17T00:00:00Z' } });
+  assert.equal((await webhook({ event_id: 'evt_1', event_type: 'subscription.created', data: { id: 'sub_9' } })).status, 200);
   let me = (await c.get('/api/me')).body.workspace;
   assert.equal(me.plan, 'pro');
-  assert.equal(me.billing.periodEnd, 1900000000 * 1000);
-  assert.equal((await webhook({ id: 'evt_1', type: 'checkout.session.completed', data: { object: {} } })).status, 200, 'replays are ignored');
+  assert.equal(me.billing.periodEnd, Date.parse('2030-03-17T00:00:00Z'));
+  assert.equal(me.billing.customer, true, 'customer id stored from the subscription');
+  assert.equal((await webhook({ event_id: 'evt_1', event_type: 'subscription.created', data: {} })).status, 200, 'replays are ignored');
   assert.equal((await c.post('/api/billing/checkout', {})).status, 409, 'no double subscriptions');
-  assert.equal((await c.post('/api/billing/portal', {})).body.url, 'https://billing.stripe.test/p');
+  assert.equal((await c.post('/api/billing/portal', {})).body.url, 'https://customer-portal.paddle.test/x');
+  assert.deepEqual(created.findLast(([k]) => k === 'portal').slice(1), ['ctm_1', ['sub_9']]);
 
+  // Upgrade to Agency through the portal, then past_due keeps it, paused drops it.
+  subs.get('sub_9').items = [{ price: { id: 'pri_agency_m' } }];
+  await webhook({ event_id: 'evt_2', event_type: 'subscription.updated', data: { id: 'sub_9' } });
+  assert.equal((await c.get('/api/me')).body.workspace.plan, 'agency');
+  subs.get('sub_9').status = 'past_due';
+  await webhook({ event_id: 'evt_3', event_type: 'subscription.past_due', data: { id: 'sub_9' } });
+  assert.equal((await c.get('/api/me')).body.workspace.plan, 'agency');
+  subs.get('sub_9').status = 'paused';
+  await webhook({ event_id: 'evt_4', event_type: 'subscription.paused', data: { id: 'sub_9' } });
+  assert.equal((await c.get('/api/me')).body.workspace.plan, 'lite');
   subs.get('sub_9').status = 'canceled';
-  await webhook({ id: 'evt_2', type: 'customer.subscription.deleted', data: { object: { id: 'sub_9' } } });
+  await webhook({ event_id: 'evt_5', event_type: 'subscription.canceled', data: { id: 'sub_9' } });
   assert.equal((await c.get('/api/me')).body.workspace.plan, 'lite');
 
-  const forged = await app.request('/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=abc' }, body: JSON.stringify({ id: 'evt_x', type: 'customer.subscription.updated', data: { object: { id: 'sub_9' } } }) });
-  assert.equal(forged.status, 400);
+  const forged = await webhook({ event_id: 'evt_x', event_type: 'subscription.activated', data: { id: 'sub_9' } }, 'ts=1;h1=abc');
+  assert.equal(forged.status, 401);
 
   const plans = (await client().get('/api/plans')).body;
   assert.deepEqual(plans.plans.pro.prices.month, { amount: 2900, currency: 'usd' });
+  assert.deepEqual(plans.plans.agency.prices.month, { amount: 12900, currency: 'usd' });
 });
 
 test('editors cannot buy or invite; only owners', async () => {
@@ -273,4 +297,21 @@ test('connect a website: consent page, one-time code, token, map list, disconnec
   assert.equal((await server('DELETE', '/api/site', null, tok)).status, 200);
   assert.equal((await server('GET', '/api/site/maps', null, tok)).status, 401);
   assert.equal((await c.get('/api/sites')).body.sites.length, 0);
+});
+
+test('paddle client sends the right requests', async () => {
+  const { makePaddle } = await import('../paddle.js');
+  const calls = [];
+  const fetch = async (url, init) => { calls.push({ url, ...init, body: init.body && JSON.parse(init.body) }); return new Response(JSON.stringify({ data: { id: 'x', urls: { general: { overview: 'u' } } } }), { status: 200 }); };
+  const live = makePaddle({ apiKey: 'pdl_live_key', env: 'production', fetch });
+  await live.createTransaction({ priceId: 'pri_1', customData: { workspace_id: 'w' } });
+  await live.portalSession('ctm_1', ['sub_1', null]);
+  assert.equal(calls[0].url, 'https://api.paddle.com/transactions');
+  assert.equal(calls[0].headers.Authorization, 'Bearer pdl_live_key');
+  assert.deepEqual(calls[0].body, { items: [{ price_id: 'pri_1', quantity: 1 }], custom_data: { workspace_id: 'w' } });
+  assert.equal(calls[1].url, 'https://api.paddle.com/customers/ctm_1/portal-sessions');
+  assert.deepEqual(calls[1].body, { subscription_ids: ['sub_1'] });
+  const sb = makePaddle({ apiKey: 'k', fetch: async () => new Response(JSON.stringify({ error: { code: 'not_found', detail: 'Nope' } }), { status: 404 }) });
+  await assert.rejects(sb.getSubscription('sub_1'), /Nope/);
+  assert.equal(makePaddle({}), null, 'no key, no billing');
 });

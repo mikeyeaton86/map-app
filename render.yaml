@@ -1,0 +1,42 @@
+# Render Blueprint: in Render, New > Blueprint, pick this repository. Creates one always-on web service
+# on the paid Starter plan (the free plan sleeps and has no disk) with a 1 GB disk for the database.
+# Secrets are left blank here ("sync: false"): Render asks for them when the Blueprint is created.
+services:
+  - type: web
+    name: terrafold
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /data/terrafold.db
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_URL
+        sync: false # e.g. https://terrafold.app
+      - key: PADDLE_ENV
+        value: sandbox # switch to production once Paddle approves the account
+      - key: PADDLE_API_KEY
+        sync: false
+      - key: PADDLE_CLIENT_TOKEN
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: PADDLE_PRICE_PRO_MONTH
+        sync: false
+      - key: PADDLE_PRICE_PRO_YEAR
+        sync: false
+      - key: PADDLE_PRICE_AGENCY_MONTH
+        sync: false
+      - key: PADDLE_PRICE_AGENCY_YEAR
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false # e.g. Terrafold <hello@terrafold.app>

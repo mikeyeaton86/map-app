@@ -76,7 +76,6 @@
     "@fontsource/young-serif": "^5.3.1",
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.24",
-    "stripe": "^23.3.0",
     "three": "0.170.0",
     "topojson-client": "^3.1.0",
     "tz-lookup": "^6.1.25",
