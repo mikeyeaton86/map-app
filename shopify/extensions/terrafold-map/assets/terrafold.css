@@ -1,0 +1,55 @@
+/* Terrafold map block: a shape that scales with width by default, or fixed heights; separate sizes on phones. */
+.terrafold-block {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--terrafold-max, none);
+  margin: 0 auto;
+  padding: var(--terrafold-pad-top, 36px) 1.5rem var(--terrafold-pad-bottom, 36px);
+}
+.terrafold-block.is-full {
+  padding-left: 0;
+  padding-right: 0;
+}
+.terrafold-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--terrafold-ratio, 16 / 10);
+  border-radius: var(--terrafold-radius, 12px);
+  overflow: hidden;
+  background: #f4efe6;
+}
+.terrafold-embed.has-height {
+  aspect-ratio: auto;
+  height: var(--terrafold-height);
+}
+.terrafold-embed iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+@media (max-width: 749px) {
+  .terrafold-block {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .terrafold-embed:not(.has-mobile-height) {
+    aspect-ratio: var(--terrafold-ratio-mobile, 4 / 5);
+    height: auto;
+  }
+  .terrafold-embed.has-mobile-height {
+    aspect-ratio: auto;
+    height: var(--terrafold-height-mobile);
+  }
+}
+.terrafold-embed-missing {
+  padding: 1.25em;
+  border: 1px dashed #a9573a;
+  border-radius: 8px;
+  color: #7a3f2a;
+  background: #fbf7f1;
+  font-size: 0.95em;
+  text-align: center;
+}

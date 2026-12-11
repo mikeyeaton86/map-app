@@ -175,7 +175,7 @@ export function draw() {
   $('#acWho').textContent = me.user.name || me.user.email;
   const until = w.billing?.periodEnd ? ` · renews ${new Date(w.billing.periodEnd).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
   const role = w.role === 'owner' ? '' : w.role === 'editor' ? ' · you can edit' : ' · view only';
-  $('#acPlan').textContent = `${w.name} · ${w.plan === 'lite' ? 'Lite (free)' : w.plan[0].toUpperCase() + w.plan.slice(1)}${w.billing?.status === 'past_due' ? ' · payment due' : w.plan !== 'lite' ? until : ''}${role}`;
+  $('#acPlan').textContent = `${w.name} · ${w.plan === 'lite' ? 'Lite (free)' : w.plan[0].toUpperCase() + w.plan.slice(1)}${w.billing?.viaShopify ? ' · billed through Shopify' : w.billing?.status === 'past_due' ? ' · payment due' : w.plan !== 'lite' ? until : ''}${role}`;
   $('#acWsRow').hidden = me.workspaces.length < 2;
   $('#acWs').innerHTML = me.workspaces.map((x) => `<option value="${x.id}"${x.id === w.id ? ' selected' : ''}></option>`).join('');
   [...$('#acWs').options].forEach((o, i) => { o.textContent = `${me.workspaces[i].name}${me.workspaces[i].role === 'owner' ? '' : ' (shared with you)'}`; });

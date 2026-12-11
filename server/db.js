@@ -49,6 +49,17 @@ CREATE TABLE IF NOT EXISTS connect_codes (
   code_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, url TEXT NOT NULL, expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS shopify_shops (
+  shop TEXT PRIMARY KEY, shop_gid TEXT, name TEXT NOT NULL DEFAULT '', primary_host TEXT,
+  access_token TEXT, access_expires_at INTEGER, refresh_token TEXT, refresh_expires_at INTEGER,
+  workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL, site_id TEXT,
+  plan TEXT NOT NULL DEFAULT 'lite', plan_checked_at INTEGER,
+  installed_at INTEGER NOT NULL, uninstalled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS shopify_shops_ws ON shopify_shops(workspace_id);
+CREATE TABLE IF NOT EXISTS shopify_links (
+  state_hash TEXT PRIMARY KEY, shop TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 `;
 
@@ -92,7 +103,9 @@ export function openDb(path = process.env.DATABASE_PATH || 'data/terrafold.db') 
       });
       return id;
     },
-    workspace: (id) => q('SELECT * FROM workspaces WHERE id = ?').get(id),
+    // shop_plan: the best plan bought through the Shopify app by a store connected to this workspace.
+    workspace: (id) => q(`SELECT w.*, (SELECT s.plan FROM shopify_shops s WHERE s.workspace_id = w.id AND s.uninstalled_at IS NULL AND s.plan != 'lite'
+      ORDER BY CASE s.plan WHEN 'agency' THEN 0 ELSE 1 END LIMIT 1) AS shop_plan FROM workspaces w WHERE w.id = ?`).get(id),
     workspaceByCustomer: (cus) => q('SELECT * FROM workspaces WHERE stripe_customer_id = ?').get(cus),
     setCustomer: (wsId, cus) => q('UPDATE workspaces SET stripe_customer_id = ? WHERE id = ?').run(cus, wsId),
     setSubscription(wsId, { plan, subscriptionId, status, periodEnd }) {
@@ -166,7 +179,67 @@ export function openDb(path = process.env.DATABASE_PATH || 'data/terrafold.db') 
       return row;
     },
     sites: (wsId) => q('SELECT id, url, host, created_at, last_used_at FROM sites WHERE workspace_id = ? ORDER BY created_at').all(wsId),
-    deleteSite: (wsId, id) => q('DELETE FROM sites WHERE workspace_id = ? AND id = ?').run(wsId, id),
+    deleteSite(wsId, id) {
+      tx(() => {
+        // A Shopify store is listed as a site too; removing it from Terrafold unlinks the store.
+        q('UPDATE shopify_shops SET workspace_id = NULL, site_id = NULL WHERE workspace_id = ? AND site_id = ?').run(wsId, id);
+        q('DELETE FROM sites WHERE workspace_id = ? AND id = ?').run(wsId, id);
+      });
+    },
+
+    // ---- Shopify app: one row per store that installed it, linked to at most one workspace
+    shop: (shop) => q('SELECT * FROM shopify_shops WHERE shop = ?').get(shop),
+    installShop(shop) {
+      q(`INSERT INTO shopify_shops (shop, installed_at) VALUES (?, ?)
+        ON CONFLICT (shop) DO UPDATE SET uninstalled_at = NULL, installed_at = CASE WHEN uninstalled_at IS NULL THEN installed_at ELSE excluded.installed_at END`).run(shop, now());
+      return q('SELECT * FROM shopify_shops WHERE shop = ?').get(shop);
+    },
+    setShopTokens(shop, { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt }) {
+      q('UPDATE shopify_shops SET access_token = ?, access_expires_at = ?, refresh_token = ?, refresh_expires_at = ? WHERE shop = ?').run(accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, shop);
+    },
+    setShopInfo: (shop, { gid, name, primaryHost }) => q('UPDATE shopify_shops SET shop_gid = ?, name = ?, primary_host = ? WHERE shop = ?').run(gid, name, primaryHost, shop),
+    setShopPlan: (shop, plan) => q('UPDATE shopify_shops SET plan = ?, plan_checked_at = ? WHERE shop = ?').run(plan, now(), shop),
+    shopByGid: (gid) => q('SELECT * FROM shopify_shops WHERE shop_gid = ?').get(gid),
+    shopsFor: (wsId) => q('SELECT shop, name, primary_host, plan FROM shopify_shops WHERE workspace_id = ? AND uninstalled_at IS NULL').all(wsId),
+    linkShop({ shop, wsId, userId, tokenHash }) {
+      return tx(() => {
+        const old = q('SELECT workspace_id, site_id FROM shopify_shops WHERE shop = ?').get(shop);
+        if (old?.site_id) q('DELETE FROM sites WHERE id = ?').run(old.site_id);
+        const id = newId(), url = `https://${shop}`;
+        q('DELETE FROM sites WHERE workspace_id = ? AND url = ?').run(wsId, url);
+        q('INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, NULL)').run(id, wsId, userId, url, shop, tokenHash, now());
+        q('UPDATE shopify_shops SET workspace_id = ?, site_id = ? WHERE shop = ?').run(wsId, id, shop);
+        return id;
+      });
+    },
+    unlinkShop(shop) {
+      tx(() => {
+        const old = q('SELECT site_id FROM shopify_shops WHERE shop = ?').get(shop);
+        if (old?.site_id) q('DELETE FROM sites WHERE id = ?').run(old.site_id);
+        q('UPDATE shopify_shops SET workspace_id = NULL, site_id = NULL WHERE shop = ?').run(shop);
+      });
+    },
+    uninstallShop(shop) {
+      tx(() => {
+        const old = q('SELECT site_id FROM shopify_shops WHERE shop = ?').get(shop);
+        if (old?.site_id) q('DELETE FROM sites WHERE id = ?').run(old.site_id);
+        q(`UPDATE shopify_shops SET uninstalled_at = ?, access_token = NULL, access_expires_at = NULL, refresh_token = NULL,
+          refresh_expires_at = NULL, workspace_id = NULL, site_id = NULL, plan = 'lite' WHERE shop = ?`).run(now(), shop);
+      });
+    },
+    deleteShop: (shop) => q('DELETE FROM shopify_shops WHERE shop = ?').run(shop),
+    createShopLink(stateHash, shop, ttlMs) {
+      q('DELETE FROM shopify_links WHERE expires_at <= ?').run(now());
+      q('INSERT INTO shopify_links VALUES (?, ?, ?)').run(stateHash, shop, now() + ttlMs);
+    },
+    shopLink: (stateHash) => q('SELECT * FROM shopify_links WHERE state_hash = ? AND expires_at > ?').get(stateHash, now()),
+    takeShopLink(stateHash) {
+      return tx(() => {
+        const row = q('SELECT * FROM shopify_links WHERE state_hash = ? AND expires_at > ?').get(stateHash, now());
+        q('DELETE FROM shopify_links WHERE state_hash = ?').run(stateHash);
+        return row;
+      });
+    },
 
     // ---- Stripe webhook idempotency
     seenStripeEvent(id) {
