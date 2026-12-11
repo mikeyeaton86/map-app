@@ -40,6 +40,15 @@ CREATE TABLE IF NOT EXISTS events (
   map_id TEXT NOT NULL REFERENCES maps(id) ON DELETE CASCADE, day TEXT NOT NULL, type TEXT NOT NULL,
   loc TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (map_id, day, type, loc)
 );
+CREATE TABLE IF NOT EXISTS sites (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL, url TEXT NOT NULL, host TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, last_used_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS connect_codes (
+  code_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, url TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, received_at INTEGER NOT NULL);
 `;
 
@@ -129,6 +138,35 @@ export function openDb(path = process.env.DATABASE_PATH || 'data/terrafold.db') 
     },
     events: (mapId, fromDay) => q('SELECT day, type, loc, n FROM events WHERE map_id = ? AND day >= ? ORDER BY day').all(mapId, fromDay),
     clearEvents: (mapId) => q('DELETE FROM events WHERE map_id = ?').run(mapId),
+
+    // ---- connected websites (the WordPress plugin): a one-time code, swapped server-to-server for a token
+    createConnectCode({ codeHash, wsId, userId, url, ttlMs }) {
+      q('DELETE FROM connect_codes WHERE expires_at <= ?').run(now());
+      q('INSERT INTO connect_codes VALUES (?, ?, ?, ?, ?)').run(codeHash, wsId, userId, url, now() + ttlMs);
+    },
+    takeConnectCode(codeHash) {
+      return tx(() => {
+        const row = q('SELECT * FROM connect_codes WHERE code_hash = ? AND expires_at > ?').get(codeHash, now());
+        q('DELETE FROM connect_codes WHERE code_hash = ?').run(codeHash);
+        return row;
+      });
+    },
+    createSite({ wsId, userId, url, host, tokenHash }) {
+      const id = newId();
+      tx(() => {
+        // Reconnecting the same site replaces its old token rather than piling up new ones.
+        q('DELETE FROM sites WHERE workspace_id = ? AND url = ?').run(wsId, url);
+        q('INSERT INTO sites VALUES (?, ?, ?, ?, ?, ?, ?, NULL)').run(id, wsId, userId, url, host, tokenHash, now());
+      });
+      return id;
+    },
+    siteByToken(tokenHash) {
+      const row = q('SELECT * FROM sites WHERE token_hash = ?').get(tokenHash);
+      if (row && (!row.last_used_at || now() - row.last_used_at > 60e3)) q('UPDATE sites SET last_used_at = ? WHERE id = ?').run(now(), row.id);
+      return row;
+    },
+    sites: (wsId) => q('SELECT id, url, host, created_at, last_used_at FROM sites WHERE workspace_id = ? ORDER BY created_at').all(wsId),
+    deleteSite: (wsId, id) => q('DELETE FROM sites WHERE workspace_id = ? AND id = ?').run(wsId, id),
 
     // ---- Billing webhook idempotency (Paddle event ids)
     seenBillingEvent(id) {

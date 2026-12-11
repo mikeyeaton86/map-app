@@ -410,12 +410,21 @@ async function drawTeam() {
     $('#teamList').innerHTML = t.members.map((m) => `<li data-uid="${m.id}"><span><b>${esc(m.id === meId ? `${m.name || m.email} (you)` : m.name || m.email)}</b><small>${m.name ? esc(m.email) + ' · ' : ''}${role(m.role)}</small></span>${owner && m.role !== 'owner' ? `<button class="link" data-team="role" data-to="${m.role === 'viewer' ? 'editor' : 'viewer'}">${m.role === 'viewer' ? 'Let edit' : 'Make view only'}</button><button class="link" data-team="rm">Remove</button>` : ''}${!owner && m.id === meId ? '<button class="link" data-team="leave">Leave</button>' : ''}</li>`).join('')
       + t.invites.map((i) => `<li data-inv="${i.id}"><span><b>${esc(i.email)}</b><small>${role(i.role)} · Invite pending</small></span>${owner ? '<button class="link" data-team="cancel">Cancel</button>' : ''}</li>`).join('');
     $('#teamHint').textContent = t.seats.max != null ? `${t.seats.used} of ${t.seats.max} seats used. Everyone on the team shares this workspace's plan and maps.` : 'Everyone on the team shares this workspace’s plan and maps.';
+    drawSites();
     $('#teamLink')?.remove();
     if (lastLink && t.invites.some((i) => i.email === lastLink.email)) $('#teamHint').insertAdjacentHTML('beforebegin', `<label class="field" id="teamLink"><span>Send ${esc(lastLink.email)} this link (works for 7 days)</span><input readonly value="${esc(lastLink.link)}" onfocus="this.select()"></label>`);
     return;
   }
   const team = ls.get('terrafold-team', []);
   $('#teamList').innerHTML = `<li><span><b>You</b><small>Owner</small></span></li>` + team.map((m, i) => `<li data-i="${i}"><span><b>${esc(m.email)}</b><small>${m.role === 'viewer' ? 'Can view' : 'Can edit'} · Invite pending</small></span><button class="link" data-team="del">Remove</button></li>`).join('');
+}
+
+/** WordPress sites connected to this workspace (signed in only). */
+async function drawSites() {
+  let r; try { r = await cloud.sites(); } catch { $('#sitesBox').hidden = true; return; }
+  $('#sitesBox').hidden = !r.sites.length;
+  const edit = ['owner', 'editor'].includes(cloud.ws()?.role);
+  $('#siteList').innerHTML = r.sites.map((s) => `<li data-site="${esc(s.id)}"><span><b>${esc(s.host)}</b><small>Connected ${new Date(s.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}${s.last_used_at ? ' · last used ' + new Date(s.last_used_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</small></span>${edit ? '<button class="link" data-site-rm>Disconnect</button>' : ''}</li>`).join('');
 }
 
 // ---------------------------------------------------------------- Protected embeds
@@ -516,6 +525,11 @@ function bindPane() {
     if (!pro()) C.startTrial();
     const email = $('#teamEmail').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { C.toast('Enter an email address.'); return; }
     const team = ls.get('terrafold-team', []); team.push({ email, role: $('#teamRole').value }); ls.set('terrafold-team', team); $('#teamEmail').value = ''; drawTeam();
+  });
+  $('#siteList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-site-rm]'); if (!b || !confirmTwice(b)) return;
+    try { await cloud.removeSite(b.closest('li').dataset.site); } catch (err) { C.toast(err.message); }
+    drawSites();
   });
   $('#teamList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-team]'); if (!b) return;

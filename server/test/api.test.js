@@ -245,6 +245,60 @@ test('editors cannot buy or invite; only owners', async () => {
   assert.equal((await h.post('/api/team/invites', { email: 'x@example.com' })).status, 403);
 });
 
+test('connect a website: consent page, one-time code, token, map list, disconnect', async () => {
+  const c = await signedUp('wp@example.com', 'Wren');
+  const me = (await c.get('/api/me')).body;
+  const a = (await c.post('/api/maps', { config: cfg(2, { title: 'Stores' }) })).body.id;
+  const site = 'https://shop.example.com/blog/', ret = 'https://shop.example.com/blog/wp-admin/admin-post.php?action=terrafold_connect';
+
+  // The page refuses odd addresses, a return address on another site, and plain http on a public host.
+  const page = (q) => app.request('/connect?' + new URLSearchParams(q));
+  assert.equal((await page({ site, return: 'https://evil.example/x', state: 's' })).status, 400);
+  assert.equal((await page({ site: 'http://shop.example.com', return: 'http://shop.example.com/x', state: 's' })).status, 400);
+  const anon = await page({ site, return: ret, state: 'abc' });
+  assert.equal(anon.status, 200);
+  assert.match(anon.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match(await anon.text(), /Sign in to connect/);
+  const signedIn = await c.get('/connect?' + new URLSearchParams({ site, return: ret, state: 'abc' }));
+  assert.match(signedIn.body, /Connect <b>shop\.example\.com<\/b>/);
+
+  // Approving needs the signed-in browser on our own origin; it gives a code for that site only.
+  assert.equal((await client().post('/api/connect/approve', { site, workspace: me.workspace.id })).status, 401);
+  assert.equal((await c.post('/api/connect/approve', { site, workspace: me.workspace.id }, { origin: 'https://shop.example.com' })).status, 403);
+  const { code } = (await c.post('/api/connect/approve', { site, workspace: me.workspace.id })).body;
+  assert.ok(code);
+
+  // The site's server (no cookie, no Origin) swaps the code once, and only for the same site.
+  const server = (method, path, body, tok) => app.request(path, { method, headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}) }, body: body && JSON.stringify(body) });
+  assert.equal((await server('POST', '/api/connect/token', { code, site: 'https://other.example.com' })).status, 400, 'code is spent on a mismatch too');
+  const { code: code2 } = (await c.post('/api/connect/approve', { site, workspace: me.workspace.id })).body;
+  const t = await server('POST', '/api/connect/token', { code: code2, site: 'https://shop.example.com/blog' });
+  assert.equal(t.status, 201);
+  const { token: tok, workspace } = await t.json();
+  assert.equal(workspace.name, "Wren's maps");
+  assert.equal((await server('POST', '/api/connect/token', { code: code2, site })).status, 400, 'codes are one-time');
+
+  let list = await (await server('GET', '/api/site/maps', null, tok)).json();
+  assert.deepEqual(list.maps.map((m) => [m.id, m.title, m.siteAllowed]), [[a, 'Stores', null]]);
+  assert.equal(list.maps[0].embed, `${BASE}/embed/${a}`);
+  assert.equal(list.maps[0].config, undefined, 'never sends the map itself');
+  assert.equal((await server('GET', '/api/site/maps', null, 'nope')).status, 401);
+
+  // Pro with an allowed-sites list: the plugin learns whether this site is on it.
+  goPro(me.workspace.id);
+  await c.put(`/api/maps/${a}`, { config: cfg(2, { title: 'Stores', domains: 'example.com' }) });
+  const b = (await c.post('/api/maps', { config: cfg(1, { title: 'Tour', domains: 'other.co' }) })).body.id;
+  list = await (await server('GET', '/api/site/maps', null, tok)).json();
+  assert.deepEqual(Object.fromEntries(list.maps.map((m) => [m.id, m.siteAllowed])), { [a]: true, [b]: false });
+
+  // The owner sees the connected site and can remove it; the site can also disconnect itself.
+  const sites = (await c.get('/api/sites')).body.sites;
+  assert.deepEqual(sites.map((s) => s.host), ['shop.example.com']);
+  assert.equal((await server('DELETE', '/api/site', null, tok)).status, 200);
+  assert.equal((await server('GET', '/api/site/maps', null, tok)).status, 401);
+  assert.equal((await c.get('/api/sites')).body.sites.length, 0);
+});
+
 test('paddle client sends the right requests', async () => {
   const { makePaddle } = await import('../paddle.js');
   const calls = [];

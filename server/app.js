@@ -5,6 +5,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import { PLANS, effectivePlan, clientPlan, limitOf, can, planForPrice } from './plans.js';
 import { hashPassword, checkPassword, startSession, endSession, loadSession, requireUser, requireWorkspace, requireRole, sameOrigin, validEmail, normEmail, token, sha } from './auth.js';
 import { inviteEmail } from './mail.js';
+import { cleanSiteUrl, cleanReturnUrl, connectPage } from './connect.js';
 import { verifyWebhook } from './paddle.js';
 
 const MAX_CONFIG_BYTES = 1_500_000;
@@ -43,7 +44,7 @@ function publicConfig(map, plan) {
 
 export function createApp({ db, paddle = null, paddleClient = null, webhookSecret = process.env.PADDLE_WEBHOOK_SECRET, mailer, appUrl = 'http://localhost:8787', playerHtml = () => null, trustProxy = false, extraOrigins = [], log = console }) {
   const app = new Hono();
-  const loginLimit = limiter(10, 15 * 60e3), signupLimit = limiter(20, 60 * 60e3), eventLimit = limiter(120, 60e3);
+  const loginLimit = limiter(10, 15 * 60e3), signupLimit = limiter(20, 60 * 60e3), eventLimit = limiter(120, 60e3), connectLimit = limiter(30, 15 * 60e3);
   const ipOf = (c) => (trustProxy && c.req.header('x-forwarded-for')?.split(',')[0].trim()) || (() => { try { return getConnInfo(c).remote.address; } catch { return null; } })() || '?';
 
   app.use('*', async (c, next) => {
@@ -138,6 +139,26 @@ export function createApp({ db, paddle = null, paddleClient = null, webhookSecre
     c.header('Cache-Control', 'no-store');
     return c.html(html);
   });
+
+  // ------------------------------------------------------------- Connect a website (WordPress plugin)
+  app.get('/connect', loadSession(db), (c) => {
+    c.header('Content-Security-Policy', "frame-ancestors 'none'"); // consent pages must never be framed
+    c.header('Cache-Control', 'no-store');
+    const site = cleanSiteUrl(c.req.query('site'));
+    const ret = site && cleanReturnUrl(c.req.query('return'), site);
+    const state = String(c.req.query('state') || '').slice(0, 128);
+    if (!site || !ret || !state) {
+      return c.html(connectPage({ site: { host: '', url: '' }, ret: new URL(appUrl), state: '', error: 'The link from your website is incomplete or uses an address we can’t accept. Real sites need https. Go back to WordPress and press Connect again.' }), 400);
+    }
+    const user = c.get('user');
+    return c.html(connectPage({ site, ret, state, user, workspaces: user ? db.workspacesFor(user.id) : [], current: c.get('ws')?.id }));
+  });
+
+  /** The connected site behind an "Authorization: Bearer <token>" header. */
+  const siteOf = (c) => {
+    const m = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') || '');
+    return m ? db.siteByToken(sha(m[1])) : null;
+  };
 
   // ------------------------------------------------------------- Authenticated API
   const api = new Hono();
@@ -297,6 +318,42 @@ export function createApp({ db, paddle = null, paddleClient = null, webhookSecre
     db.setSessionWorkspace(c.get('tokenHash'), j.wsId);
     return c.json({ ok: true });
   });
+
+  // ---- Connected websites. The browser approves on /connect; the site's server swaps the code for a token.
+  api.post('/connect/approve', requireUser, async (c) => {
+    const b = await c.req.json().catch(() => ({}));
+    const site = cleanSiteUrl(b.site);
+    if (!site) return bad(c, 'That website address can’t be connected.');
+    const wsId = String(b.workspace || '');
+    if (!db.membership(wsId, c.get('user').id)) return bad(c, 'Not a member of that workspace.', 404);
+    const code = token();
+    db.createConnectCode({ codeHash: sha(code), wsId, userId: c.get('user').id, url: site.url, ttlMs: 10 * 60e3 });
+    return c.json({ code });
+  });
+  api.post('/connect/token', async (c) => {
+    if (!connectLimit(ipOf(c))) return bad(c, 'Too many attempts. Try again later.', 429);
+    const b = await c.req.json().catch(() => ({}));
+    const site = cleanSiteUrl(b.site);
+    const row = site && b.code && db.takeConnectCode(sha(String(b.code)));
+    if (!row || row.url !== site.url) return bad(c, 'This connection code has expired or doesn’t match this site. Press Connect again.', 400);
+    const raw = token();
+    db.createSite({ wsId: row.workspace_id, userId: row.user_id, url: site.url, host: site.host, tokenHash: sha(raw) });
+    const ws = db.workspace(row.workspace_id);
+    return c.json({ token: raw, workspace: { name: ws.name, plan: effectivePlan(ws) } }, 201);
+  });
+  // What a connected site may see: its workspace's map names, and whether each map will show in full on this site.
+  api.get('/site/maps', (c) => {
+    const s = siteOf(c); if (!s) return bad(c, 'This site is not connected, or was disconnected.', 401);
+    const ws = db.workspace(s.workspace_id), plan = effectivePlan(ws);
+    const maps = db.maps(ws.id).map((m) => {
+      const domains = can(plan, 'domains') ? parseDomains(db.map(m.id).config.domains) : [];
+      return { id: m.id, title: m.title || 'Untitled map', places: m.n_locations, updated_at: m.updated_at, embed: `${appUrl}/embed/${m.id}`, siteAllowed: domains.length ? hostAllowed(s.host, domains) : null };
+    });
+    return c.json({ workspace: { name: ws.name, plan }, site: { host: s.host }, maps });
+  });
+  api.delete('/site', (c) => { const s = siteOf(c); if (s) db.deleteSite(s.workspace_id, s.id); return c.json({ ok: true }); });
+  api.get('/sites', requireWorkspace, (c) => c.json({ sites: db.sites(c.get('ws').id) }));
+  api.delete('/sites/:id', requireRole('editor'), (c) => { db.deleteSite(c.get('ws').id, c.req.param('id')); return c.json({ ok: true }); });
 
   // ---- Billing (Paddle checkout overlay and customer portal)
   // The server makes the transaction (so the workspace id can't be tampered with); the editor opens it

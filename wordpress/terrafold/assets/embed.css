@@ -1,0 +1,43 @@
+/* Terrafold map embed: aspect ratio by default, or a fixed height; separate sizes on phones. */
+.terrafold-embed {
+	position: relative;
+	width: 100%;
+	aspect-ratio: var(--terrafold-ratio, 16 / 10);
+	border-radius: var(--terrafold-radius, 12px);
+	overflow: hidden;
+	/* No background of our own: a see-through map shows the section behind it. */
+	background: transparent;
+}
+.terrafold-embed.has-height {
+	aspect-ratio: auto;
+	height: var(--terrafold-height);
+}
+.terrafold-embed iframe {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	display: block;
+	background: transparent;
+	/* Browsers paint an iframe opaque when its colour scheme differs from the page inside it,
+	   so a dark-mode theme would hide a see-through map. Match the map's own scheme. */
+	color-scheme: normal;
+}
+@media (max-width: 640px) {
+	.terrafold-embed:not(.has-mobile-height) {
+		aspect-ratio: var(--terrafold-ratio-mobile, 4 / 5);
+		height: auto;
+	}
+	.terrafold-embed.has-mobile-height {
+		aspect-ratio: auto;
+		height: var(--terrafold-height-mobile);
+	}
+}
+.terrafold-embed-missing {
+	padding: 1em;
+	border: 1px dashed #a9573a;
+	border-radius: 8px;
+	color: #7a3f2a;
+	font-size: 0.9em;
+}

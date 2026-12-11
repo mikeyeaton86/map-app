@@ -4,5 +4,5 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: { assetsInlineLimit: 0 },
-  server: { proxy: { '/api': 'http://localhost:8787', '/embed': 'http://localhost:8787' } },
+  server: { proxy: { '/api': 'http://localhost:8787', '/embed': 'http://localhost:8787', '/connect': 'http://localhost:8787' } },
 });
