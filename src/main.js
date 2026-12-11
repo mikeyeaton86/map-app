@@ -11,6 +11,7 @@ import { STYLES, STYLE_MAP, FONTS, FONT_CAT_NAMES, customise } from './styles.js
 import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
 import * as pro from './pro.js';
+import { Streets } from './streets.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -54,6 +55,7 @@ const app = $('#app'), stage = $('#stage');
 const globe = new Globe($('#gl'), BASE);
 if (import.meta.env.DEV) { window.__globe = globe; window.__basePal = () => customise(STYLE_MAP.nordic, {}); }
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const streets = new Streets(globe, $('#stLabels'), BASE);
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
 if (import.meta.env.DEV) window.__layer = layer;
 // ---------- Plans: Lite and Pro ----------
@@ -650,6 +652,7 @@ function applyColours() {
   globe.rc.uLift.value = { light: 1, natural: 0.5, deep: 0 }[w] ?? 1;
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
+  streets.setColours({ land: p.land, sea, ink: p.ink });
   applyOutline();
   applyOpacity();
 }

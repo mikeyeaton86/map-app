@@ -553,9 +553,11 @@ totalEmissiveRadiance += dGlow;`);
     const use = !!v && !this.flat;
     this.lineTexU.value = use ? 0 : 1;
     if (!v) return;
-    const show = use && on > 0.002;
+    // Coastlines float a little above the globe: they hand over to the street map close in.
+    const alt = this.camera.position.length() - R, close = Math.min(1, Math.max(0, (alt - 0.004) / 0.01));
+    const show = use && on * close > 0.002;
     v.lines.visible = v.occ.visible = show;
-    if (show) { v.mat.opacity = Math.min(1, on); v.mat.linewidth = (this.touch ? 1.15 : 1.25); }
+    if (show) { v.mat.opacity = Math.min(1, on) * close; v.mat.linewidth = (this.touch ? 1.15 : 1.25); }
   }
   syncSee() {
     const rc = this.rc, t = this._fillTo || [1, 1], m = this.sphere.material;
@@ -780,7 +782,7 @@ totalEmissiveRadiance += dGlow;`);
     for (const it of items) {
       const n = this.N(it.lat, it.lon);
       const base = new THREE.Group();
-      base.position.copy(this.P(it.lat, it.lon, 0.0005));
+      base.position.copy(this.P(it.lat, it.lon, this.flat ? 0.0005 : 1e-6));
       base.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; base.add(sh);
@@ -923,7 +925,7 @@ totalEmissiveRadiance += dGlow;`);
       const tt = p < 1 ? e : ((now - r.start - 1400) / 2600) % 1;
       const k = Math.min(r.N, Math.floor(tt * r.N)) * 3;
       r.head.position.set(r.pts[k], r.pts[k + 1], r.pts[k + 2]);
-      r.head.scale.setScalar(THREE.MathUtils.clamp((dist - 1) * 0.6, 0.25, 1.4));
+      r.head.scale.setScalar(THREE.MathUtils.clamp((dist - 1) * (dist < 1.32 ? 0.78 : 0.6), 1e-5, 1.4));
       r.head.visible = p > 0;
     }
     // Models keep a readable size at any zoom, rise in on load, and lean toward the top of
@@ -935,7 +937,8 @@ totalEmissiveRadiance += dGlow;`);
       const grow = THREE.MathUtils.clamp((now - m.born) / 1150, 0, 1);
       const c1 = 1.25, gb = grow - 1, rise = grow < 1 ? 1 + (c1 + 1) * gb ** 3 + c1 * gb ** 2 : 1;
       const foot = grow < 1 ? 0.82 + 0.18 * ease(Math.min(1, grow * 1.6)) : 1;
-      const s = 0.0072 * (dist - R + 0.12) * this.modelSize;
+      // Constant on-screen size below the old closest zoom, so a model stays a model at street level.
+      const alt = Math.max(dist - R, 1e-5), s = 0.0072 * (alt + 0.12 * Math.min(1, alt / 0.32)) * this.modelSize;
       // fade: set by the marker layer when this building would overlap another building or label.
       const fade = m.fade ?? 1, fs = Math.max(1e-5, s * (0.5 + 0.5 * fade));
       m.holder.scale.set(fs * foot, Math.max(1e-5, fs * rise), fs * foot); m.base.scale.setScalar(fs * Math.min(1, grow * 2.2 + 0.001));
@@ -947,6 +950,9 @@ totalEmissiveRadiance += dGlow;`);
       m.holder.quaternion.copy(q);
     }
     for (const fn of this.listeners) fn(now, dt);
+    // Near and far follow the altitude so street level renders without clipping or depth flicker.
+    if (!this.flat) { const alt = Math.max(dist - R, 1e-6), near = Math.min(0.01, alt * 0.2), far = dist + 2; if (Math.abs(this.camera.near - near) > near * 0.05 || this.camera.far !== far) { this.camera.near = near; this.camera.far = far; this.camera.updateProjectionMatrix(); } }
+    else if (this.camera.near !== 0.01) { this.camera.near = 0.01; this.camera.far = 100; this.camera.updateProjectionMatrix(); }
     this.renderer.render(this.scene, this.camera);
     // Motion blur while the globe turns: how far the view swung this frame.
     const cp = this.camera.position, pc = this._pc;

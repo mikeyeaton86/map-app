@@ -89,7 +89,7 @@ export class MarkerLayer {
       const video = node.querySelector('video');
       if (video) video.addEventListener('timeupdate', () => node.querySelector('.mk-prog i').style.width = `${(video.currentTime / (video.duration || 1)) * 100}%`);
       const canvas = node.querySelector('.mk-live canvas');
-      this.items.push({ loc, node, style, video, canvas, ctx: canvas?.getContext('2d'), key: mediaFor(loc).live, v: this.globe.P(loc.lat, loc.lon, 0.001), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
+      this.items.push({ loc, node, style, video, canvas, ctx: canvas?.getContext('2d'), key: mediaFor(loc).live, v: this.globe.P(loc.lat, loc.lon, this.globe.flat ? 0.001 : 1e-6), sway: 0, vx: 0, px: null, i, born: performance.now() + i * 90 });
     });
     // Stagger the pin pulses so they ripple across the map instead of beating in unison.
     this.items.forEach((it, k) => it.node.style.setProperty('--pd', `${((k * 0.53) % 2.8).toFixed(2)}s`));

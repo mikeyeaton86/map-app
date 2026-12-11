@@ -867,3 +867,9 @@ details.more summary::after { transition: transform .35s cubic-bezier(.22,1,.36,
 .mk-live > .mk-city { padding: 2px 4px 4px; }
 .mk-live video, .mk-live > img, .mk-live canvas { height: 94px; }
 .mk-live .mk-tag { top: 28px; }
+
+/* Street names at street level: small type along each street, with a halo in the land colour. */
+.st-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; contain: layout paint style; }
+.st-label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 10.5px/1 var(--sans); letter-spacing: .02em; color: var(--st-ink, #444); text-shadow: 0 0 2px var(--st-halo, #fff), 0 0 3px var(--st-halo, #fff), 0 0 6px var(--st-halo, #fff); will-change: transform; }
+.st-label.is-major { font-weight: 600; font-size: 11.5px; }
+.st-credit { position: absolute; right: 12px; bottom: 6px; font: 400 10px/1.2 var(--sans); color: var(--st-ink, #555); opacity: .75; text-shadow: 0 0 3px var(--st-halo, #fff); }

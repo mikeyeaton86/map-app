@@ -2,7 +2,8 @@
 // The point under the finger follows it while dragging. A flick keeps the globe spinning and
 // it slows down gradually. All motion is eased against time, not frames, so it feels the same
 // at 60 Hz and 120 Hz and pointer jitter is smoothed out. Flat-map mode keeps OrbitControls.
-const MIN_R = 1.32, MAX_R = 6, LAT_MAX = 1.3;
+// Street level: about 1.3 km above the ground (the globe's radius is 1).
+const MIN_R = 1.0002, MAX_R = 6, LAT_MAX = 1.3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 // Critically damped follow (SmoothDamp). Unlike a plain ease it carries velocity, so letting go,
