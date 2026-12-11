@@ -25,12 +25,45 @@ const LEGACY = { tower: 'g:office:0', arena: 'g:arena:0', cafe: 'g:storefront:0'
 const TARGET = { tall: 7.5, mid: 4.8, low: 3.2 };
 
 export function parseKey(key = '') {
+  // A map-wide building tint rides on the key as ~#dark~#light, so tinted models and their
+  // photos are cached apart from the originals.
+  const [k0, ta, tb] = String(key).split('~');
+  const tint = /^#[0-9a-f]{6}$/i.test(ta || '') && /^#[0-9a-f]{6}$/i.test(tb || '') ? [ta, tb] : null;
+  const p = parseBase(k0);
+  return tint ? { ...p, tint, base: p.key, key: `${p.key}~${ta}~${tb}` } : { ...p, tint: null, base: p.key };
+}
+function parseBase(key) {
   key = LEGACY[key] || key;
   const [t, id, v, c] = key.split(':');
   if (t === 'm' && id) return { type: 'm', id, key: `m:${id}` };
   if (t === 'lm' && LANDMARKS[id]) return { type: 'lm', id, key };
   if (t === 'g' && GENERIC[id]) return { type: 'g', id, variant: Math.max(0, Math.min(VARIANTS - 1, +v || 0)), color: c && /^#[0-9a-f]{6}$/i.test(c) ? c : null, key };
   return { type: 'g', id: 'office', variant: 0, color: null, key: 'g:office:0' };
+}
+
+/** Map-wide building colours from a style look: every model recoloured from dark a to light b by its own shading. */
+let TINT = null;
+export function setTint(t) { TINT = t && t.a && t.b ? t : null; }
+export const tinted = (key) => (TINT && key && !String(key).includes('~') ? `${key}~${TINT.a}~${TINT.b}` : key);
+function applyTint(root, [a, b]) {
+  const ca = new THREE.Color(a), cb = new THREE.Color(b), seen = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const one = (m) => {
+      if (seen.has(m)) return seen.get(m);
+      const n = m.clone();
+      if (n.color) {
+        const c = n.color, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        // Lift the darks a little and push contrast, so pieces read as clearly dark or clearly light.
+        const t = Math.min(1, Math.max(0, Math.pow(l, 0.45) * 1.25 - 0.12));
+        n.color.copy(ca).lerp(cb, t);
+      }
+      if (n.map) n.map = null;
+      if (n.emissive && n.emissive.getHex()) n.emissive.copy(cb).multiplyScalar(0.25);
+      n.needsUpdate = true; seen.set(m, n); return n;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
 }
 
 export function info(key) {
@@ -72,7 +105,10 @@ export const customList = () => [...CUSTOM].map(([id, c]) => ({ key: `m:${id}`, 
 export function makeModel(key) {
   const p = parseKey(key);
   const ck = p.key;
-  if (p.type === 'm' && !cache.has(ck)) return makeModel('g:office:0'); // stand-in while it loads
+  if (p.type === 'm' && !cache.has(p.base)) return makeModel(p.tint ? `g:office:0~${p.tint[0]}~${p.tint[1]}` : 'g:office:0'); // stand-in while it loads
+  if (p.tint && !cache.has(ck)) {
+    const m = makeModel(p.base); applyTint(m, p.tint); cache.set(ck, m);
+  }
   if (!cache.has(ck)) {
     const inner = new THREE.Group();
     let size;

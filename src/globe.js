@@ -9,12 +9,15 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { feature, mesh } from 'topojson-client';
 const ONE = new THREE.Vector3(1, 1, 1);
 /** Styles shipped as pre-painted textures, and the palette they were painted in (Plaster). */
 export const BAKED = new Set(['relief', 'flat', 'outline']);
 const BAKE_PAL = { land: '#FFFFFF', sea: '#C9D7DF' };
 import landUrl from 'world-atlas/land-10m.json?url';
+import land50Url from 'world-atlas/land-50m.json?url';
 import countriesUrl from 'world-atlas/countries-50m.json?url';
 import { makeModel } from './library/index.js';
 
@@ -44,7 +47,7 @@ export class Globe {
     // Touch devices (iPad, phones) start at a lighter pixel ratio; the quality governor in tick()
     // lowers it further if frames run long, and raises it back when there is headroom.
     this.touch = matchMedia('(pointer: coarse)').matches;
-    this.maxDpr = Math.min(devicePixelRatio, this.touch ? 1.5 : 2);
+    this.maxDpr = Math.min(devicePixelRatio, this.touch && Math.min(screen.width, screen.height) >= 600 ? 1.5 : 2);
     this.dpr = this.maxDpr;
     this.renderer.setPixelRatio(this.dpr);
     this.q = { ema: 1 / 60, slowFor: 0, fastFor: 0 };
@@ -72,7 +75,9 @@ export class Globe {
     // On the globe, rotation and zoom are handled by Spin (grab, fling, inertia); OrbitControls only pans the flat map.
     this.spin = new Spin(this);
     this.blur = new MotionBlur(this.renderer);
-    this.motionBlur = true;
+    // Phones and tablets skip the motion-blur pass: it copies the whole frame every frame, and on
+    // iPhone that cost showed up as hitches when a swipe started and ended.
+    this.motionBlur = !this.touch;
     this._pc = new THREE.Vector3();
     this.controls.addEventListener('start', () => { this.userActive = true; this.flight = null; });
     this.controls.addEventListener('end', () => { this.userActive = false; this.idleSince = performance.now(); });
@@ -83,6 +88,7 @@ export class Globe {
     this.scene.add(this.world);
     // Live recolouring: earth and water colours are shader uniforms over a land mask, so they change
     // instantly (no repaint) while you swipe through the colour engine.
+    this.lineTexU = { value: 1 }; // 0 while vector lines draw the outline on the globe
     this.rc = {
       uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 }, uLift: { value: 1 },
       uLandD: { value: new THREE.Vector3(1, 1, 1) }, uSeaD: { value: new THREE.Vector3(1, 1, 1) },
@@ -396,11 +402,11 @@ export class Globe {
   /** Add the live earth/water recolour to a material. rect maps its UVs into the world map (for tiles). */
   recolour(mat, rect = [0, 0, 1, 1]) {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) } });
+      Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) }, uLineTex: this.lineTexU });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad, uLandA, uSeaA; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;
-uniform sampler2D uPrev; uniform float uMix, uTime; uniform vec3 uGlowC;
+uniform sampler2D uPrev; uniform float uMix, uTime, uLineTex; uniform vec3 uGlowC;
 vec3 dGlow;
 float tfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float tfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -410,16 +416,17 @@ float tfF(vec3 p) { float v = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { v += a
         .replace('#include <map_fragment>', `#include <map_fragment>
 dGlow = vec3(0.0);
 #ifdef USE_MAP
+vec2 wUv = uRect.xy + vMapUv * uRect.zw;
 if (uMix < 0.999) {
   // Dreamy terrain change: drifting noise on the sphere (no seam at the date line) plus a slow
   // top-to-bottom wave; the new surface blooms in behind a pearly seam that sparkles.
-  float la = (vMapUv.y - 0.5) * 3.14159265, lo = vMapUv.x * 6.2831853;
+  float la = (wUv.y - 0.5) * 3.14159265, lo = wUv.x * 6.2831853;
   vec3 sp = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
   float n = clamp((tfF(sp * 1.35 + vec3(0.0, uTime * 0.04, 0.0)) - 0.25) / 0.5, 0.0, 1.0);
   float s = 0.55 * n + 0.45 * (0.5 - 0.5 * sp.y);
   float edge = uMix * 1.6 - 0.3;
   float k = smoothstep(edge + 0.16, edge - 0.16, s);
-  vec4 pv = texture2D(uPrev, vMapUv);
+  vec4 pv = texture2D(uPrev, wUv);
   diffuseColor.rgb = mix(pv.rgb, diffuseColor.rgb, k);
 }
 if (uOn > 0.5) {
@@ -444,11 +451,11 @@ if (uLandA < 0.999 || uSeaA < 0.999) {
   fillA = mix(uSeaA, uLandA, lmA);
   diffuseColor.a *= fillA;
 }
-if (uLineOn > 0.002) {
-  float ln = texture2D(uLines, vMapUv).r * uLineOn;
+if (uLineOn * uLineTex > 0.002) {
+  float ln = texture2D(uLines, wUv).r * uLineOn * uLineTex;
   diffuseColor.a = max(diffuseColor.a, clamp(ln * 1.3, 0.0, 1.0));
   // Gradient repeats twice round the globe and once pole to pole, so it meets itself at the date line.
-  float gt = 0.5 + 0.5 * sin(vMapUv.x * 12.566371 + vMapUv.y * 3.14159 * 1.5);
+  float gt = 0.5 + 0.5 * sin(wUv.x * 12.566371 + wUv.y * 3.14159 * 1.5);
   vec3 lc = mix(uLineA, uLineB, gt * uLineGrad);
   diffuseColor.rgb = mix(diffuseColor.rgb, lc, clamp(ln * 1.15, 0.0, 1.0));
 }
@@ -493,6 +500,62 @@ totalEmissiveRadiance += dGlow;`);
     }
     this._lineTo = want && this._linesTex ? 1 : 0;
     if (this.reduced || this._lineTo === 0 && rc.uLineOn.value === 0) rc.uLineOn.value = this._lineTo;
+    if (want) this.vecLines().then((v) => v && this.colourVecLines()).catch((e) => console.warn('vector lines', e));
+    else this.colourVecLines();
+  }
+
+  /** Coastlines and borders as real lines on the globe: razor sharp at any zoom and pixel density,
+   *  where a line texture goes soft and jaggy up close. The flat map keeps the texture lines. */
+  vecLines() {
+    return (this._vecP ||= (async () => {
+      const [topo, borders] = await Promise.all([fetch(this.touch ? land50Url : landUrl).then((r) => r.json()), this.borders().catch(() => [])]);
+      const f = feature(topo, topo.objects.land);
+      const polys = f.features.flatMap((x) => (x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates));
+      const pos = [], gts = [], h = R * 1.0012;
+      const push = (a, b) => {
+        if (a[1] < -89.5 || b[1] < -89.5 || (Math.abs(a[0]) > 179.9 && Math.abs(b[0]) > 179.9)) return;
+        for (const q of [a, b]) {
+          const v = llToVec(q[1], q[0], h); pos.push(v.x, v.y, v.z);
+          gts.push(0.5 + 0.5 * Math.sin(((q[0] + 180) / 360) * 12.566371 + ((q[1] + 90) / 180) * Math.PI * 1.5));
+        }
+      };
+      for (const poly of polys) for (const ring of poly) for (let k = 1; k < ring.length; k++) push(ring[k - 1], ring[k]);
+      const nCoast = pos.length / 6;
+      for (const l of borders) for (let k = 1; k < l.length; k++) push(l[k - 1], l[k]);
+      const geo = new LineSegmentsGeometry(); geo.setPositions(pos);
+      this._vecGt = new Float32Array(gts); this._vecCoast = nCoast;
+      geo.setColors(new Float32Array(gts.length * 3));
+      const mat = new LineMaterial({ vertexColors: true, linewidth: 1.25, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+      mat.resolution.set(this.w || 1, this.h || 1);
+      const lines = new LineSegments2(geo, mat); lines.frustumCulled = false; lines.renderOrder = 2;
+      // Lines on the far side are hidden by an invisible sphere that only writes depth (the globe
+      // itself stops writing depth when its fill is see-through).
+      const occ = new THREE.Mesh(new THREE.SphereGeometry(R * 0.999, 96, 64), new THREE.MeshBasicMaterial({ colorWrite: false }));
+      occ.renderOrder = -1;
+      this.vec = { lines, occ, mat, geo };
+      this.world.add(occ, lines);
+      return this.vec;
+    })());
+  }
+  colourVecLines() {
+    const v = this.vec; if (!v) return;
+    const rc = this.rc, a = rc.uLineA.value, b = rc.uLineB.value, gr = rc.uLineGrad.value, gt = this._vecGt;
+    const ia = v.geo.attributes.instanceColorStart.data, arr = ia.array, n = gt.length;
+    for (let i = 0; i < n; i++) {
+      const t = gt[i] * gr;
+      arr[i * 3] = (a.r + (b.r - a.r) * t); arr[i * 3 + 1] = (a.g + (b.g - a.g) * t); arr[i * 3 + 2] = (a.b + (b.b - a.b) * t);
+    }
+    ia.needsUpdate = true;
+  }
+  /** Show vector lines on the globe, texture lines on the flat map; follow the outline fade. */
+  stepVecLines() {
+    const v = this.vec, on = this.rc.uLineOn.value;
+    const use = !!v && !this.flat;
+    this.lineTexU.value = use ? 0 : 1;
+    if (!v) return;
+    const show = use && on > 0.002;
+    v.lines.visible = v.occ.visible = show;
+    if (show) { v.mat.opacity = Math.min(1, on); v.mat.linewidth = (this.touch ? 1.15 : 1.25); }
   }
   syncSee() {
     const rc = this.rc, t = this._fillTo || [1, 1], m = this.sphere.material;
@@ -508,8 +571,10 @@ totalEmissiveRadiance += dGlow;`);
       if (moved) this.syncSee();
     }
     if (this._lineTo != null) { const d = this._lineTo - rc.uLineOn.value; rc.uLineOn.value = Math.abs(d) > 0.002 ? rc.uLineOn.value + d * k : this._lineTo; }
+    this.stepVecLines();
     rc.uTime.value = now / 1000;
     if (this._landD && now < (this.glideUntil || 0) + 400) { const g = 1 - Math.exp(-dt * 3.2); rc.uLandD.value.lerp(this._landD, g); rc.uSeaD.value.lerp(this._seaD, g); }
+    else if (this._landD && (!rc.uLandD.value.equals(this._landD) || !rc.uSeaD.value.equals(this._seaD))) { rc.uLandD.value.copy(this._landD); rc.uSeaD.value.copy(this._seaD); } // land exactly, even on slow frames
     if (this.morph) {
       const t = Math.min(1, (now - this.morph.t0) / this.morph.dur);
       rc.uMix.value = t * t * (3 - 2 * t);
@@ -517,9 +582,9 @@ totalEmissiveRadiance += dGlow;`);
     }
   }
 
-  async landMask() {
+  async landMask(mw = 2048) {
     const polys = await this.landPolys().catch(() => null);
-    const mw = 2048, mh = 1024, m = document.createElement('canvas'); m.width = mw; m.height = mh;
+    const mh = mw / 2, m = document.createElement('canvas'); m.width = mw; m.height = mh;
     const mg = m.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, mw, mh); mg.fillStyle = '#fff';
     if (polys) for (const poly of polys) for (const ring of poly) {
       const pts = []; let off = 0, prev = ring[0][0];
@@ -528,7 +593,22 @@ totalEmissiveRadiance += dGlow;`);
       if (wrap) { const pole = pts.reduce((a, p) => a + p[1], 0) < 0 ? -90 : 90; pts.push([pts[pts.length - 1][0], pole], [pts[0][0], pole]); }
       for (const shift of [-360, 0, 360]) { mg.beginPath(); pts.forEach(([lon, lat], k) => { const x = ((lon + shift + 180) / 360) * mw, y = ((90 - lat) / 180) * mh; k ? mg.lineTo(x, y) : mg.moveTo(x, y); }); mg.closePath(); mg.fill('evenodd'); }
     }
-    const t = new THREE.CanvasTexture(m); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    let t;
+    if (mw > 2048) {
+      // One byte per texel: a sharp mask without four times the memory.
+      const src = mg.getImageData(0, 0, mw, mh).data, red = new Uint8Array(mw * mh);
+      for (let y = 0; y < mh; y++) { const row = (mh - 1 - y) * mw; for (let x = 0; x < mw; x++) red[y * mw + x] = src[(row + x) * 4]; }
+      t = new THREE.DataTexture(red, mw, mh, THREE.RedFormat); t.needsUpdate = true;
+      m.width = m.height = 0;
+    } else t = new THREE.CanvasTexture(m);
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    if (mw === 2048) {
+      // Start small so the first frame is quick, then swap in a sharp mask so coast colours stay crisp up close.
+      setTimeout(() => this.landMask(this.touch ? 4096 : 8192).then((hi) => {
+        const rc = this.rc; if (rc.uMask.value !== t) { hi.dispose(); return; }
+        this.renderer.initTexture(hi); rc.uMask.value = hi; t.dispose();
+      }).catch(() => {}), 2500);
+    }
     return t;
   }
 
@@ -591,7 +671,12 @@ totalEmissiveRadiance += dGlow;`);
       }
     }
     const dist = this.dist();
-    const want = this.surface === 'satellite' && dist < (this.flat ? 2.2 : 2.7);
+    // Satellite streams the full 21600 px imagery. On phones and tablets the painted terrains are
+    // held at 4K in one texture (Safari's memory limits), so close up they stream 8K tiles instead.
+    const rc = this.rc;
+    const src = this.surface === 'satellite' ? 'bm'
+      : this.touch && BAKED.has(this.surface) && this.painted && !this.morph && rc.uLandA.value > 0.99 && rc.uSeaA.value > 0.99 ? `tiles/${this.surface}` : null;
+    const want = !!src && dist < (this.flat ? 2.2 : 2.7);
     const cLL = this.centerLL(), camDir = llToVec(cLL.lat, cLL.lon).normalize();
     let loading = this.tiles.filter((t) => t.loading).length;
     // A tile is needed if any of its sample points is on screen and facing us, or the screen centre lands on it.
@@ -606,17 +691,23 @@ totalEmissiveRadiance += dGlow;`);
     // Nearest tiles first.
     const order = [...this.tiles].sort((a, b) => b.c.dot(camDir) - a.c.dot(camDir));
     for (const t of order) {
+      if (t.mesh && t.src !== src) { this.tileGroup.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); t.tex.dispose(); t.mesh = null; t.tex = null; }
       // A tile spans 45 degrees; its centre can sit well behind the limb while an edge is visible.
       const vis = want && ((t.i === ci && t.j === cj) || onScreen(t));
       if (vis) {
         t.used = now;
         if (!t.tex && !t.loading && loading < 3 && !(this.userActive || this.spin?.coasting)) {
           t.loading = true; loading++;
-          loadImage(`${this.base}tex/bm/${t.j}-${t.i}.jpg`).then((img) => {
-            t.tex = this.texFrom(img); t.loading = false;
+          const tsrc = src;
+          loadImage(`${this.base}tex/${tsrc}/${t.j}-${t.i}.jpg`).then((img) => {
+            t.loading = false;
+            if (!this.tiles || tsrc !== (this.surface === 'satellite' ? 'bm' : `tiles/${this.surface}`)) return;
+            t.tex = this.texFrom(img); t.src = tsrc;
             this.renderer.initTexture(t.tex); // upload now, not in the middle of a later frame
             // No bump here: the full-res imagery already carries its own terrain shading.
-            const mat = this.recolour(new THREE.MeshStandardMaterial({ map: t.tex, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [t.i / 8, 1 - (t.j + 1) / 4, 1 / 8, 1 / 4]);
+            // Painted tiles match the globe's own unlit, untoned look.
+            const painted = tsrc !== 'bm';
+            const mat = this.recolour(new THREE.MeshStandardMaterial({ map: t.tex, roughness: painted ? 1 : 0.9, metalness: 0, toneMapped: !painted, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [t.i / 8, 1 - (t.j + 1) / 4, 1 / 8, 1 / 4]);
             const geo = this.flat ? new THREE.PlaneGeometry(0.5, 0.5) : new THREE.SphereGeometry(R, 64, 64, t.i * Math.PI / 4, Math.PI / 4, t.j * Math.PI / 4, Math.PI / 4);
             t.mesh = new THREE.Mesh(geo, mat);
             if (this.flat) t.mesh.position.copy(this.P(t.lat, t.lon, 0.0004));
@@ -642,6 +733,7 @@ totalEmissiveRadiance += dGlow;`);
     this.camera.updateProjectionMatrix();
     this.w = w; this.h = h;
     for (const r of this.routes) r.line.material.resolution.set(w, h);
+    this.vec?.mat.resolution.set(w, h);
   }
 
   // ---------- Routes ----------
@@ -784,8 +876,11 @@ totalEmissiveRadiance += dGlow;`);
     // Never resize the canvas mid-gesture (that hitches): while moving, shed motion blur first and
     // queue the resolution drop for the moment the globe comes to rest.
     if (q.slowFor > 0.6) { if (moving && !this.blurOff) this.blurOff = true; else q.dropDpr = true; q.slowFor = 0; }
+    // On touch screens the canvas is never resized after the opening: a resize the moment a swipe
+    // ends reads as a stutter, so phones keep one steady resolution.
+    if (this.touch && performance.now() > (this.quietUntil || 0) + 4000) q.dropDpr = false;
     if (q.dropDpr && !moving) { q.dropDpr = false; if (this.dpr > 1) this.setDpr(Math.max(1, this.dpr - 0.25)); }
-    else if (q.fastFor > 4 && !moving && this.dpr < this.maxDpr) { this.setDpr(Math.min(this.maxDpr, this.dpr + 0.25)); q.fastFor = 0; }
+    else if (!this.touch && q.fastFor > 4 && !moving && this.dpr < this.maxDpr) { this.setDpr(Math.min(this.maxDpr, this.dpr + 0.25)); q.fastFor = 0; }
   }
   setDpr(d) { this.dpr = d; this.renderer.setPixelRatio(d); this.resize(); }
 

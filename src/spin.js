@@ -5,6 +5,14 @@
 const MIN_R = 1.32, MAX_R = 6, LAT_MAX = 1.3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// Critically damped follow (SmoothDamp). Unlike a plain ease it carries velocity, so letting go,
+// switching from drag to glide, or catching the globe never changes its speed in a single frame.
+function damp(cur, target, st, key, T, dt) {
+  const w = 2 / T, x = w * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const ch = cur - target, tmp = (st[key] + w * ch) * dt;
+  st[key] = (st[key] - w * tmp) * ex;
+  return target + (ch + tmp) * ex;
+}
 
 export class Spin {
   constructor(globe) {
@@ -31,6 +39,7 @@ export class Spin {
     this.lat = this.tlat = Math.asin(clamp(p.y / p.length(), -1, 1));
     this.lon = this.tlon = Math.atan2(p.x, p.z);
     if (!keepVel) this.vlon = this.vlat = 0;
+    this.fv = { lon: 0, lat: 0, r: 0 };
     this.last = p.clone();
   }
 
@@ -161,11 +170,13 @@ export class Spin {
       }
     }
     // Dreamy pacing: the globe floats a beat behind the finger and eases into place, never snaps.
-    const k = 1 - Math.exp(-dt * (this.dragging ? 8 : 4.5));
+    const fv = (this.fv ||= { lon: 0, lat: 0, r: 0 }), T = this.dragging ? 0.2 : 0.32;
     const plon = this.lon, plat = this.lat;
-    this.lon += (this.tlon - this.lon) * k;
-    this.lat += (this.tlat - this.lat) * k;
-    this.r += (this.tr - this.r) * (1 - Math.exp(-dt * 6));
+    if (dt > 0) {
+      this.lon = damp(this.lon, this.tlon, fv, 'lon', T, dt);
+      this.lat = damp(this.lat, this.tlat, fv, 'lat', T, dt);
+      this.r = damp(this.r, this.tr, fv, 'r', 0.28, dt);
+    }
     // Fast spins pull the camera back a touch, like the globe lifts away, then it settles in.
     if (dt > 0) this.speed += (Math.hypot((this.lon - plon) * Math.cos(this.lat), this.lat - plat) / dt - this.speed) * (1 - Math.exp(-dt * 8));
     // Only when zoomed out: close in, even a small pull-back reads as a big lurch.

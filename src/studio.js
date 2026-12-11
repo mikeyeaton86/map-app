@@ -34,8 +34,11 @@ function studio() {
   return st;
 }
 
+function mixHex(a, b, t) { return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString(); }
 function sky(key) {
-  const s = studio(), pair = SKIES[hash(key) % SKIES.length], k = pair.join();
+  const tn = parseKey(key).tint;
+  // Tinted (style look) buildings get a backdrop from the same two colours, so photos match the map.
+  const s = studio(), pair = tn ? [mixHex(tn[1], tn[0], 0.12), mixHex(tn[1], tn[0], 0.42)] : SKIES[hash(key) % SKIES.length], k = pair.join();
   if (!s.skyCache.has(k)) {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256;
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
@@ -59,6 +62,8 @@ function shoot(key, w, h, mode, t = 0) {
   s.cam.aspect = w / h;
   const backdrop = mode === 'photo' || mode === 'live';
   s.scene.background = backdrop ? sky(key) : null;
+  const tn = parseKey(key).tint;
+  s.ground.material.color.set(tn ? mixHex(tn[1], tn[0], 0.3) : 0xe6e0d4);
   s.ground.visible = backdrop; s.shadowOnly.visible = mode === 'thumb';
   const fit = Math.max(H / (2 * Math.tan(s.cam.fov * Math.PI / 360)), (W * 0.62) / (Math.tan(s.cam.fov * Math.PI / 360) * s.cam.aspect));
   const dist = fit * (mode === 'cutout' ? 1.0 : 1.1) + W * 0.25;

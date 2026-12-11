@@ -1,7 +1,8 @@
 import { Globe, llToVec } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { MARKER_STYLES, LABEL_LINES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
-import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS } from './library/index.js';
+import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS, setTint, tinted } from './library/index.js';
+import { LOOKS, LOOK_MAP, lookSwatch } from './looks.js';
 import { thumb, bigThumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
@@ -19,7 +20,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, look: null, buildingTint: null, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -65,7 +66,8 @@ let trying = false;
 const isPro = () => S.plan !== 'lite' || trying;
 const styleFor = (l) => { const m = l.style || S.markerStyle; return !isPro() && PRO_MARKERS.has(m) ? 'tether' : m; };
 // Map-wide option: show each city's landmark instead of the location's own building.
-const shown = (l) => { const lm = S.landmarks && isPro() && !l.photo && CITY_LANDMARKS[l.city]; const out = lm ? { ...l, building: `lm:${lm[0]}` } : l; return isPro() ? out : { ...out, stars: '', price: '' }; };
+// A style look's building tint (Pro) recolours every model, and its photos, to match the map.
+const shown = (l) => { setTint(isPro() ? S.buildingTint : null); const lm = S.landmarks && isPro() && !l.photo && CITY_LANDMARKS[l.city]; const out = { ...l, building: tinted(lm ? `lm:${lm[0]}` : l.building || 'g:storefront:0') }; return isPro() ? out : { ...out, stars: '', price: '' }; };
 // Your own 3D models arrive asynchronously; redraw whatever shows them.
 let readyT;
 onModelReady((key) => {
@@ -484,6 +486,16 @@ search.addEventListener('keydown', (e) => {
 results.addEventListener('pointerdown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pickHit(+li.dataset.i); } });
 search.addEventListener('blur', () => setTimeout(() => { hits = []; drawHits(); }, 150));
 
+// Style looks: globe, backdrop, cards, routes, type and buildings in one matching scheme (Pro colours).
+$('#looks').innerHTML = LOOKS.map((l) => `<button type="button" data-v="${l.key}" title="${l.note}">${lookSwatch(l)}<b>${l.name}</b></button>`).join('');
+$('#looks').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); const L = b && LOOK_MAP[b.dataset.v]; if (!L) return;
+  Object.assign(S, { look: L.key, mode: L.mode, terrain: L.terrain, finish: L.finish, cardColour: L.cardColour && { ...L.cardColour }, outline: { ...L.outline }, custom: { ...L.custom }, buildingTint: L.tint && { ...L.tint } });
+  globe.glideUntil = performance.now() + 1600; app.classList.add('is-gliding'); clearTimeout(glideT); glideT = setTimeout(() => app.classList.remove('is-gliding'), 1700);
+  save(); syncControls(); renderList($('.loc.is-open')?.dataset.id); renderScene(); syncCustom(true); updateEmbed();
+  if (!globe.reduced) globe.regrow(performance.now() + 200, 70);
+});
+
 // Switching sample: colours glide across (globe and backdrop), terrain washes over, markers bloom back in turn.
 let glideT;
 $('#preset').addEventListener('change', (e) => {
@@ -820,6 +832,7 @@ function syncControls() {
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
   const on = (sel, v) => $$(`${sel} [data-v]`).forEach((b) => b.classList.toggle('is-on', b.dataset.v === v));
+  $$('#looks [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.look));
   $$('#palettes [data-v]').forEach((b) => b.classList.toggle('is-on', b.dataset.v === S.palette)); on('#globes', S.globe); on('#markerStyles', !isPro() && PRO_MARKERS.has(S.markerStyle) ? 'tether' : S.markerStyle); on('#finishes', S.finish); { const none = ['sticker', 'model'].includes(S.markerStyle); $('#finishRow').hidden = none; $('#finishNone').hidden = !none; } on('#water', S.water || 'light'); on('#mode', pal().dark ? 'dark' : 'light');
   { const lb = S.label || DEFAULTS.label; $('#textOpts').hidden = !(S.markerStyle === 'text' || S.locations.some((l) => l.style === 'text'));
     $$('#labelLines [data-v]').forEach((b) => b.classList.toggle('is-on', lb.lines.includes(b.dataset.v))); on('#labelLook', lb.look); }

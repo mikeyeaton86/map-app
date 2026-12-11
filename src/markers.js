@@ -20,7 +20,11 @@ export function mediaFor(loc) {
 
 function markup(loc, style, label = {}) {
   const m = mediaFor(loc);
-  const dot = '<span class="mk-dot"></span>';
+  // A small round thumbnail stands in for the card while it is folded or the globe is moving,
+  // so every place stays recognisable at a glance.
+  const mini = style === 'glyph' ? `<span class="mk-mini is-glyph"><span>${esc(loc.glyph || '★')}</span></span>`
+    : `<span class="mk-mini${style === 'sticker' && m.cutout ? ' is-cut' : ''}"><img src="${esc(style === 'sticker' ? m.cutout || m.photo : m.photo)}" alt="" draggable="false"></span>`;
+  const dot = `${mini}<span class="mk-dot"></span>`;
   const name = esc(loc.name);
   // Hotels: stars and nightly price read better on the card than a date.
   const hotel = loc.stars || loc.price ? [loc.stars ? '★'.repeat(+loc.stars) : '', loc.price ? `from ${loc.price}` : ''].filter(Boolean).join(' · ') : '';
@@ -30,7 +34,7 @@ function markup(loc, style, label = {}) {
       return `<svg class="mk-thread" width="80" height="90" aria-hidden="true"><path/></svg>
         <div class="mk-body mk-card"><img src="${esc(m.photo)}" alt="" loading="lazy"><div class="mk-cap"><b>${name}</b><small>${sub}</small></div></div>${dot}`;
     case 'sticker':
-      return `<div class="mk-body mk-sticker${m.cutout ? '' : ' is-photo'}"><img src="${esc(m.cutout || m.photo)}" alt="" draggable="false"></div><span class="mk-shadow"></span>`;
+      return `<div class="mk-body mk-sticker${m.cutout ? '' : ' is-photo'}"><img src="${esc(m.cutout || m.photo)}" alt="" draggable="false"></div><span class="mk-shadow"></span>${mini}`;
     case 'live':
       return `<div class="mk-body mk-live">${m.video ? `<video src="${esc(m.video)}" muted loop playsinline preload="metadata"></video>` : m.live ? '<canvas width="272" height="188"></canvas>' : `<img src="${esc(m.photo)}" alt="" class="kb">`}
         <span class="mk-tag"><i></i>Live</span><span class="mk-prog"><i></i></span></div><span class="mk-pointer"></span>${dot}`;
@@ -42,7 +46,7 @@ function markup(loc, style, label = {}) {
       return `<div class="mk-wrap"><div class="mk-body mk-text look-${esc(label.look || 'card')}">${html || `<b>${name}</b>`}</div></div><span class="mk-stem"></span>${dot}`;
     }
     case 'pin':
-      return `${dot}<span class="mk-tip">${name}</span>`;
+      return `<span class="mk-dot"></span><span class="mk-tip">${name}</span>`;
     case 'glyph':
       return `<div class="mk-body mk-glyph"><span>${esc(loc.glyph || '★')}</span></div><span class="mk-ripple"></span>${dot}`;
     default:
@@ -193,7 +197,8 @@ export class MarkerLayer {
       } else it.flipT = 0;
       if (m) m.fade = (m.fade ?? 1) + ((it.compact ? 0 : 1) - (m.fade ?? 1)) * (1 - Math.exp(-dt * 10));
       // Folded markers still claim their dot so open ones never cover a pin.
-      placed.push(it.compact ? { l: x - 6, r: x + 6, t: y - 6, b: y + 6 } : test);
+      // (a folded marker shows its round thumbnail just above the point).
+      placed.push(it.compact ? (it.style === 'pin' ? { l: x - 6, r: x + 6, t: y - 6, b: y + 6 } : { l: x - 18 * sc, r: x + 18 * sc, t: y - 46 * sc, b: y + 6 }) : test);
       // Cards stay rigidly pinned to their place: no sway or lean, so they never wobble under a finger.
       it._x = x; it._y = y; it._s = sc;
       const tf = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
