@@ -1,10 +1,11 @@
-// The Terrafold API and embed server. createApp() takes its dependencies (database, Stripe, mailer,
+// The Terrafold API and embed server. createApp() takes its dependencies (database, Paddle, mailer,
 // the built player page) so tests can run it in memory.
 import { Hono } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { PLANS, effectivePlan, clientPlan, limitOf, can, planForPrice } from './plans.js';
 import { hashPassword, checkPassword, startSession, endSession, loadSession, requireUser, requireWorkspace, requireRole, sameOrigin, validEmail, normEmail, token, sha } from './auth.js';
 import { inviteEmail } from './mail.js';
+import { verifyWebhook } from './paddle.js';
 
 const MAX_CONFIG_BYTES = 1_500_000;
 const EVENT_TYPES = new Set(['view', 's', 'cta', 'call', 'book', 'dir', 'lead']);
@@ -40,7 +41,7 @@ function publicConfig(map, plan) {
   return out;
 }
 
-export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhost:8787', playerHtml = () => null, trustProxy = false, extraOrigins = [], log = console }) {
+export function createApp({ db, paddle = null, paddleClient = null, webhookSecret = process.env.PADDLE_WEBHOOK_SECRET, mailer, appUrl = 'http://localhost:8787', playerHtml = () => null, trustProxy = false, extraOrigins = [], log = console }) {
   const app = new Hono();
   const loginLimit = limiter(10, 15 * 60e3), signupLimit = limiter(20, 60 * 60e3), eventLimit = limiter(120, 60e3);
   const ipOf = (c) => (trustProxy && c.req.header('x-forwarded-for')?.split(',')[0].trim()) || (() => { try { return getConnInfo(c).remote.address; } catch { return null; } })() || '?';
@@ -61,16 +62,16 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
       const out = {};
       for (const [key, p] of Object.entries(PLANS)) {
         out[key] = { name: p.name, paid: p.paid, limits: p.limits, features: p.features, prices: {} };
-        if (!p.paid || !stripe) continue;
+        if (!p.paid || !paddle) continue;
         for (const [interval, id] of Object.entries(p.prices)) {
           if (!id) continue;
-          try { const pr = await stripe.prices.retrieve(id); out[key].prices[interval] = { amount: pr.unit_amount, currency: pr.currency }; }
+          try { const pr = await paddle.getPrice(id); out[key].prices[interval] = { amount: +pr.unit_price.amount, currency: pr.unit_price.currency_code.toLowerCase() }; }
           catch (e) { log.warn?.(`[plans] price ${id}: ${e.message}`); }
         }
       }
       priceCache = { at: Date.now(), data: out };
     }
-    return c.json({ plans: priceCache.data, billing: !!stripe });
+    return c.json({ plans: priceCache.data, billing: !!paddle });
   });
 
   // Embeds send events with navigator.sendBeacon (text/plain, cross-site), so this route sits outside the CSRF guard.
@@ -83,35 +84,34 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
     return c.body(null, 204);
   });
 
-  app.post('/api/stripe/webhook', async (c) => {
-    if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return bad(c, 'Billing is not set up.', 503);
+  // Paddle notifications (set the destination to APP_URL/api/paddle/webhook in Paddle).
+  app.post('/api/paddle/webhook', async (c) => {
+    if (!paddle || !webhookSecret) return bad(c, 'Billing is not set up.', 503);
     const raw = await c.req.text();
-    let event;
-    try { event = stripe.webhooks.constructEvent(raw, c.req.header('stripe-signature') || '', process.env.STRIPE_WEBHOOK_SECRET); }
-    catch (e) { return bad(c, `Bad signature: ${e.message}`); }
-    if (db.seenStripeEvent(event.id)) return c.json({ ok: true, duplicate: true });
-    try { await handleStripeEvent(event); }
-    catch (e) { db.raw.prepare('DELETE FROM stripe_events WHERE id = ?').run(event.id); log.error?.(`[stripe] ${event.type}: ${e.message}`); return bad(c, 'Webhook failed.', 500); }
+    if (!verifyWebhook(raw, c.req.header('paddle-signature'), webhookSecret)) return bad(c, 'Bad signature.', 401);
+    let event; try { event = JSON.parse(raw); } catch { return bad(c, 'Bad JSON.'); }
+    if (!event?.event_id || db.seenBillingEvent(event.event_id)) return c.json({ ok: true, duplicate: true });
+    try { await handlePaddleEvent(event); }
+    catch (e) { db.forgetBillingEvent(event.event_id); log.error?.(`[paddle] ${event.event_type}: ${e.message}`); return bad(c, 'Webhook failed.', 500); }
     return c.json({ ok: true });
   });
 
-  async function handleStripeEvent(event) {
-    const o = event.data.object;
+  async function handlePaddleEvent(event) {
+    const o = event.data || {};
     let subId = null;
-    if (event.type === 'checkout.session.completed' && o.mode === 'subscription') {
-      subId = o.subscription;
-      if (o.client_reference_id && o.customer && db.workspace(o.client_reference_id) && !db.workspace(o.client_reference_id).stripe_customer_id) db.setCustomer(o.client_reference_id, o.customer);
-    } else if (event.type.startsWith('customer.subscription.')) subId = o.id;
+    if (event.event_type?.startsWith('subscription.')) subId = o.id;
+    else if (event.event_type === 'transaction.completed' && o.subscription_id) subId = o.subscription_id;
     else return;
-    // Always read the subscription fresh: webhooks can arrive out of order.
-    const sub = await stripe.subscriptions.retrieve(typeof subId === 'string' ? subId : subId.id);
-    const ws = (sub.metadata?.workspace_id && db.workspace(sub.metadata.workspace_id)) || db.workspaceByCustomer(typeof sub.customer === 'string' ? sub.customer : sub.customer?.id);
-    if (!ws) { log.warn?.(`[stripe] no workspace for subscription ${sub.id}`); return; }
-    // A workspace has one subscription; ignore stale events about an older one it replaced.
-    if (ws.stripe_subscription_id && ws.stripe_subscription_id !== sub.id && sub.status === 'canceled') return;
-    const item = sub.items?.data?.[0];
-    const plan = planForPrice(item?.price?.id) || 'lite';
-    db.setSubscription(ws.id, { plan, subscriptionId: sub.id, status: sub.status, periodEnd: (sub.current_period_end ?? item?.current_period_end ?? null) && (sub.current_period_end ?? item.current_period_end) * 1000 });
+    // Always read the subscription fresh: notifications can arrive out of order.
+    const sub = await paddle.getSubscription(subId);
+    const ws = (sub.custom_data?.workspace_id && db.workspace(sub.custom_data.workspace_id)) || db.workspaceByCustomer(sub.customer_id);
+    if (!ws) { log.warn?.(`[paddle] no workspace for subscription ${sub.id}`); return; }
+    // A workspace has one subscription; ignore news about an older one it replaced.
+    if (ws.billing_subscription_id && ws.billing_subscription_id !== sub.id && ['canceled', 'paused'].includes(sub.status)) return;
+    if (sub.customer_id && ws.billing_customer_id !== sub.customer_id) db.setCustomer(ws.id, sub.customer_id);
+    const plan = planForPrice(sub.items?.[0]?.price?.id) || 'lite';
+    const end = sub.current_billing_period?.ends_at;
+    db.setSubscription(ws.id, { plan, subscriptionId: sub.id, status: sub.status, periodEnd: end ? Date.parse(end) : null });
   }
 
   // ------------------------------------------------------------- Embed: map by ID, plan and allowed sites checked here
@@ -149,10 +149,10 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
       user: c.get('user'),
       workspace: ws && {
         id: ws.id, name: ws.name, role: c.get('role'), plan, clientPlan: clientPlan(plan), limits: PLANS[plan].limits, features: PLANS[plan].features,
-        billing: { status: ws.sub_status, periodEnd: ws.period_end, customer: !!ws.stripe_customer_id, subscribedPlan: ws.plan },
+        billing: { status: ws.sub_status, periodEnd: ws.period_end, customer: !!ws.billing_customer_id, subscribedPlan: ws.plan },
       },
       workspaces: c.get('user') ? db.workspacesFor(c.get('user').id).map((w) => ({ id: w.id, name: w.name, role: w.role, plan: effectivePlan(db.workspace(w.id)) })) : [],
-      billing: !!stripe, mail: !!mailer?.enabled,
+      billing: paddle ? { provider: 'paddle', env: paddle.env, token: paddleClient } : false, mail: !!mailer?.enabled,
     };
   };
 
@@ -298,34 +298,25 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
     return c.json({ ok: true });
   });
 
-  // ---- Billing (Stripe Checkout and Customer Portal)
+  // ---- Billing (Paddle checkout overlay and customer portal)
+  // The server makes the transaction (so the workspace id can't be tampered with); the editor opens it
+  // in Paddle's overlay with Paddle.js. Paddle then tells us about the subscription by webhook.
   api.post('/billing/checkout', requireRole('owner'), async (c) => {
-    if (!stripe) return bad(c, 'Billing is not set up yet.', 503);
+    if (!paddle || !paddleClient) return bad(c, 'Billing is not set up yet.', 503);
     const ws = c.get('ws'), b = await c.req.json().catch(() => ({}));
     const planKey = PLANS[b.plan]?.paid ? b.plan : 'pro', interval = b.interval === 'year' ? 'year' : 'month';
     const price = PLANS[planKey].prices[interval];
     if (!price) return bad(c, `No ${interval}ly price is set for ${PLANS[planKey].name}.`, 503);
-    if (effectivePlan(ws) !== 'lite' && ws.stripe_subscription_id) return bad(c, 'You already have a subscription. Use Manage billing to change it.', 409);
-    let customer = ws.stripe_customer_id;
-    if (!customer) {
-      customer = (await stripe.customers.create({ email: c.get('user').email, name: ws.name, metadata: { workspace_id: ws.id } })).id;
-      db.setCustomer(ws.id, customer);
-    }
-    const session = await stripe.checkout.sessions.create({
-      mode: 'subscription', customer, client_reference_id: ws.id,
-      line_items: [{ price, quantity: 1 }],
-      subscription_data: { metadata: { workspace_id: ws.id } },
-      allow_promotion_codes: true,
-      success_url: `${appUrl}/?billing=success`, cancel_url: `${appUrl}/?billing=cancel`,
-    });
-    return c.json({ url: session.url });
+    if (effectivePlan(ws) !== 'lite' && ws.billing_subscription_id) return bad(c, 'You already have a subscription. Use Manage billing to change it.', 409);
+    const txn = await paddle.createTransaction({ priceId: price, customData: { workspace_id: ws.id }, customerId: ws.billing_customer_id || undefined });
+    return c.json({ transactionId: txn.id });
   });
   api.post('/billing/portal', requireRole('owner'), async (c) => {
-    if (!stripe) return bad(c, 'Billing is not set up yet.', 503);
+    if (!paddle) return bad(c, 'Billing is not set up yet.', 503);
     const ws = c.get('ws');
-    if (!ws.stripe_customer_id) return bad(c, 'No billing account yet. Upgrade first.', 404);
-    const s = await stripe.billingPortal.sessions.create({ customer: ws.stripe_customer_id, return_url: `${appUrl}/` });
-    return c.json({ url: s.url });
+    if (!ws.billing_customer_id) return bad(c, 'No billing account yet. Upgrade first.', 404);
+    const s = await paddle.portalSession(ws.billing_customer_id, [ws.billing_subscription_id]);
+    return c.json({ url: s.urls.general.overview });
   });
 
   app.route('/api', api);

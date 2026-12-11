@@ -98,7 +98,32 @@ export const setRole = (id, role) => api('PATCH', `/team/members/${id}`, { role 
 
 // ---------------------------------------------------------------- Account panel
 const inviteTok = new URLSearchParams(location.search).get('invite');
-let mode = 'in';
+let mode = 'in', ctxRef = null;
+
+// ---------------------------------------------------------------- Paddle checkout
+// Paddle (the merchant of record) runs the payment page in an overlay; Paddle.js loads only when needed.
+let paddleJs = null;
+function loadPaddle(billing) {
+  if (!billing?.token) return Promise.reject(new Error('Billing is not set up yet.'));
+  return (paddleJs ||= new Promise((resolve, reject) => {
+    const s = Object.assign(document.createElement('script'), { src: 'https://cdn.paddle.com/paddle/v2/paddle.js', async: true });
+    s.onload = () => {
+      const P = window.Paddle;
+      if (billing.env !== 'production') P.Environment.set('sandbox');
+      P.Initialize({ token: billing.token, eventCallback: (e) => { if (e?.name === 'checkout.completed') afterPayment(); } });
+      resolve(P);
+    };
+    s.onerror = () => { paddleJs = null; reject(new Error('Couldn’t load the payment page. Check your connection and try again.')); };
+    document.head.appendChild(s);
+  }));
+}
+/** Paddle confirms by webhook a moment after the checkout says it's done: wait for the plan to flip. */
+async function afterPayment() {
+  for (let i = 0; i < 10 && ws()?.plan === 'lite'; i++) { await new Promise((r) => setTimeout(r, 1500)); await refresh(); }
+  draw();
+  ctxRef?.toast(ws()?.plan !== 'lite' ? 'Welcome to Pro. Your embeds are upgraded.' : 'Payment received. Pro switches on in a moment; reload if it hasn’t.');
+  ctxRef?.onAccount('plan');
+}
 /**
  * Wires the "Your account" section. ctx: { onAccount(kind) } is called after sign in/out, workspace
  * switch or plan change so the editor can reload maps and plan.
@@ -109,7 +134,6 @@ export async function initAccount(ctx) {
   if (!cloud.on) return; // static host: no accounts
   box.hidden = false;
   const note = (m) => { $('#acNote').textContent = m || ''; };
-  const params = new URLSearchParams(location.search);
 
   if (inviteTok) {
     try {
@@ -124,15 +148,7 @@ export async function initAccount(ctx) {
     history.replaceState(null, '', location.pathname + location.hash);
     ctx.openPane?.();
   }
-  if (params.get('billing')) {
-    const ok = params.get('billing') === 'success';
-    history.replaceState(null, '', location.pathname + location.hash);
-    if (ok) { // the webhook may land a moment after the redirect
-      for (let i = 0; i < 6 && ws()?.plan === 'lite'; i++) { await new Promise((r) => setTimeout(r, 1500)); await refresh(); }
-      ctx.toast(ws()?.plan !== 'lite' ? 'Welcome to Pro. Your embeds are upgraded.' : 'Payment received. Pro switches on in a moment; reload if it hasn’t.');
-      ctx.onAccount('plan');
-    }
-  }
+  ctxRef = ctx;
 
   function setMode(m) {
     mode = m;
@@ -158,8 +174,12 @@ export async function initAccount(ctx) {
   $('#acBuy').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-buy]'); if (!b) return;
     b.disabled = true;
-    try { await flush(); location.href = (await api('POST', '/billing/checkout', { plan: 'pro', interval: b.dataset.buy })).url; }
-    catch (err) { note(err.message); b.disabled = false; }
+    try {
+      await flush();
+      const [{ transactionId }, Paddle] = await Promise.all([api('POST', '/billing/checkout', { plan: b.dataset.plan || 'pro', interval: b.dataset.buy }), loadPaddle(cloud.me.billing)]);
+      Paddle.Checkout.open({ transactionId, settings: { displayMode: 'overlay', theme: 'light', allowLogout: false } });
+    } catch (err) { note(err.message); }
+    finally { b.disabled = false; }
   });
   $('#acPortal').onclick = async () => { try { location.href = (await api('POST', '/billing/portal', {})).url; } catch (err) { note(err.message); } };
   draw();
@@ -177,7 +197,20 @@ export function draw() {
   $('#acWsRow').hidden = me.workspaces.length < 2;
   $('#acWs').innerHTML = me.workspaces.map((x) => `<option value="${x.id}"${x.id === w.id ? ' selected' : ''}></option>`).join('');
   [...$('#acWs').options].forEach((o, i) => { o.textContent = `${me.workspaces[i].name}${me.workspaces[i].role === 'owner' ? '' : ' (shared with you)'}`; });
-  $('#acBuy').hidden = !(me.billing && w.role === 'owner' && w.plan === 'lite');
+  $('#acBuy').hidden = $('#acTax').hidden = !(me.billing && w.role === 'owner' && w.plan === 'lite');
+  if (!$('#acBuy').hidden) priceLabels();
   $('#acPortal').hidden = !(me.billing && w.role === 'owner' && w.billing?.customer);
+}
+// Button labels with the live prices from Paddle ("Upgrade to Pro · $29/mo"); hides plans with no price set.
+let plansP = null;
+async function priceLabels() {
+  let plans; try { plans = (await (plansP ||= api('GET', '/plans'))).plans; } catch { return; }
+  const fmt = (p, per) => p ? ` · ${new Intl.NumberFormat(undefined, { style: 'currency', currency: p.currency.toUpperCase(), minimumFractionDigits: p.amount % 100 ? 2 : 0 }).format(p.amount / 100)}/${per}` : '';
+  for (const b of document.querySelectorAll('#acBuy [data-plan]')) {
+    const p = plans?.[b.dataset.plan]?.prices?.[b.dataset.buy];
+    const base = b.dataset.plan === 'agency' ? 'Agency' : b.dataset.buy === 'year' ? 'Pro yearly' : 'Upgrade to Pro';
+    b.textContent = base + fmt(p, b.dataset.buy === 'year' ? 'yr' : 'mo');
+    if (b.dataset.plan !== 'pro' || b.dataset.buy !== 'month') b.hidden = !p;
+  }
 }
 export const savedNote = (m) => { const el = $('#acSaved'); if (el) el.textContent = m; };

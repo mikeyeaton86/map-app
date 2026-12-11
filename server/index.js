@@ -3,7 +3,7 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { readFileSync, existsSync } from 'node:fs';
-import Stripe from 'stripe';
+import { makePaddle } from './paddle.js';
 import { openDb } from './db.js';
 import { makeMailer } from './mail.js';
 import { createApp } from './app.js';
@@ -15,7 +15,7 @@ const dist = env.DIST_DIR || 'dist';
 
 const db = openDb();
 setInterval(() => db.purgeSessions(), 6 * 3600e3).unref();
-const stripe = env.STRIPE_SECRET_KEY ? new Stripe(env.STRIPE_SECRET_KEY) : null;
+const paddle = makePaddle({ apiKey: env.PADDLE_API_KEY, env: env.PADDLE_ENV === 'production' ? 'production' : 'sandbox' });
 
 // Read the built page once (re-read in development so a rebuild shows up without a restart).
 let tpl = null;
@@ -26,7 +26,7 @@ const playerHtml = () => {
 };
 
 const app = createApp({
-  db, stripe, mailer: makeMailer(env), appUrl, playerHtml,
+  db, paddle, paddleClient: env.PADDLE_CLIENT_TOKEN || null, mailer: makeMailer(env), appUrl, playerHtml,
   trustProxy: env.TRUST_PROXY === '1',
   extraOrigins: (env.EXTRA_ORIGINS || '').split(',').filter(Boolean),
 });
@@ -37,5 +37,5 @@ app.use('/*', serveStatic({ root: dist }));
 app.get('*', (c) => { const h = playerHtml(); return h ? c.html(h) : c.text('Run npm run build first.', 503); });
 
 serve({ fetch: app.fetch, port }, () => {
-  console.log(`Terrafold on ${appUrl} (port ${port})${stripe ? '' : ' · billing off: set STRIPE_SECRET_KEY'}`);
+  console.log(`Terrafold on ${appUrl} (port ${port})${paddle ? ` · Paddle ${paddle.env}` : ' · billing off: set PADDLE_API_KEY'}`);
 });
