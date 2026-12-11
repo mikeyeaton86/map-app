@@ -246,7 +246,8 @@ class Relief {
   prefetch(places) {
     this._pl = places;
     if (!this.regions) return;
-    for (const r of this.regions) if (near(r.lat, r.lon, places, r.span * 1.2)) this.load(r);
+    // Only the near tier is fetched up front; the wide tier is large and loads as the camera comes close.
+    for (const r of this.regions) if (r.span < 2 && near(r.lat, r.lon, places, r.span * 1.2)) this.load(r);
   }
   load(r) {
     if (this.loaded.has(r.k)) return;
@@ -256,7 +257,7 @@ class Relief {
     Promise.all([img.decode(), this.g.landPolys().catch(() => null)]).then(([, polys]) => this.build(st, img, polys)).catch(() => {});
   }
   build(st, img, polys) {
-    const { lat: clat, lon: clon, span } = st.r, N = 1024, dl = span / Math.max(Math.cos(clat * D2R), 0.25);
+    const { lat: clat, lon: clon, span } = st.r, N = img.naturalWidth || 1024, wide = span > 2, dl = span / Math.max(Math.cos(clat * D2R), 0.25);
     // Texture: red = shading as the globe's baked relief applies it, green = land (drawn from the coastline).
     const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d', { willReadFrequently: true });
     cx.drawImage(img, 0, 0, N, N);
@@ -277,10 +278,10 @@ class Relief {
     cx.putImageData(sh, 0, 0);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4;
     // Mesh: a grid laid on the true sphere around the region centre.
-    const origin = llToVec(clat, clon, R), S = 96, pos = [], nrm = [], uv = [], idx = [];
+    const origin = llToVec(clat, clon, R), S = wide ? 192 : 96, pos = [], nrm = [], uv = [], idx = [];
     for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
       const la = clat + span - (2 * span * j) / S, lo = clon - dl + (2 * dl * i) / S;
-      const v = llToVec(la, lo, R + 0.4e-7).sub(origin); pos.push(v.x, v.y, v.z);
+      const v = llToVec(la, lo, R + (wide ? 2e-7 : 0.4e-7)).sub(origin); pos.push(v.x, v.y, v.z);
       const n = llToVec(la, lo).normalize(); nrm.push(n.x, n.y, n.z); uv.push(i / S, 1 - j / S);
     }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -298,17 +299,22 @@ vec2 e = abs(vMapUv - 0.5) * 2.0;
 diffuseColor.a *= 1.0 - smoothstep(0.5, 0.97, max(e.x, e.y));`);
     };
     mat.customProgramCacheKey = () => 'tf-relief';
-    const mesh = new THREE.Mesh(geo, mat); mesh.position.copy(origin); mesh.renderOrder = 2; mesh.frustumCulled = false;
+    const mesh = new THREE.Mesh(geo, mat); mesh.position.copy(origin); mesh.renderOrder = wide ? 1.9 : 2; mesh.frustumCulled = false;
     st.mesh = mesh; st.u = u; this.group.add(mesh);
   }
   update(alt) {
     const g = this.g, sf = g.surface;
     // Only for the painted terrains; satellite has its own full-resolution tiles, outline is see-through.
     const kind = sf === 'relief' ? 1 : sf === 'flat' ? 0 : -1;
-    const op = kind >= 0 && !g.flat && !g.morph ? smooth(0.12, 0.05, alt) : 0;
-    if (op > 0 && this.regions) { const dir = g.camera.position.clone().normalize(); for (const r of this.regions) if (r.v.dot(dir) > Math.cos(r.span * D2R * 1.6)) this.load(r); }
-    for (const st of this.loaded.values()) {
+    const ok = kind >= 0 && !g.flat && !g.morph;
+    const opN = ok ? smooth(0.12, 0.05, alt) : 0, opW = ok ? smooth(0.55, 0.28, alt) : 0;
+    const dir = g.camera.position.clone().normalize();
+    if (this.regions) for (const r of this.regions) if ((r.span > 2 ? opW : opN) > 0 && r.v.dot(dir) > Math.cos(r.span * D2R * 1.6)) this.load(r);
+    for (const [k, st] of this.loaded) {
       if (!st.mesh) continue;
+      const op = st.r.span > 2 ? opW : opN;
+      // Free regions far behind the camera (a wide one holds a 2048 px texture).
+      if (st.r.span > 2 && st.r.v.dot(dir) < Math.cos(st.r.span * D2R * 3)) { st.mesh.geometry.dispose(); st.mesh.material.map.dispose(); st.mesh.material.dispose(); this.group.remove(st.mesh); this.loaded.delete(k); continue; }
       st.mesh.visible = op > 0.002; st.mesh.material.opacity = op; st.u.uShade.value = kind === 1 ? 1 : 0;
     }
   }

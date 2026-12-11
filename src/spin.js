@@ -132,8 +132,9 @@ export class Spin {
     if (!this.dragging && !this.coasting) this.sync(true);
     if (this.g.flight) this.g.flight = null;
     const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    // Magic Mouse and two-finger scrolls send many small deltas: 0.012 per px zooms ground level in about two swipes.
     // Chrome and Firefox send a trackpad pinch as a wheel with ctrlKey and small deltas: give it more pull.
-    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * (e.ctrlKey ? 0.022 : 0.0055)), MIN_R, MAX_R);
+    this.tr = clamp(1 + (this.tr - 1) * Math.exp(clamp(d, -120, 120) * (e.ctrlKey ? 0.022 : 0.012)), MIN_R, MAX_R);
   }
 
   /** Zoom by a factor on altitude, eased (used by the + / − buttons). */

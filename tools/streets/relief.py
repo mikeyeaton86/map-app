@@ -7,11 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-SPAN, Z, N = 1.0, 10, 1024
+# Two tiers: near (python3 relief.py idx out) and wide (python3 relief.py idx out wide: 12 degree boxes, z8 ~600 m, for country-level zoom).
+WIDE = len(sys.argv) > 3 and sys.argv[3] == 'wide'
+SPAN, Z, N, CL, PRE, Q = (6.0, 8, 2048, 9.0, 'w', 78) if WIDE else (1.0, 10, 1024, 1.4, '', 82)
 cuts = json.load(open(sys.argv[1])); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
 regions = {}
 for k, (lat, lon) in cuts.items():
-    rk = f"{round(lat / 1.4)}_{round(lon / 1.4)}"
+    rk = f"{PRE}{round(lat / CL)}_{round(lon / CL)}"
     regions.setdefault(rk, []).append((lat, lon))
 regions = {k: (sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)) for k, v in regions.items()}
 print(len(regions), 'regions')
@@ -49,7 +51,7 @@ def build(item):
     z = (a * (1 - fx) + b * fx) * (1 - fy)[:, None] + (c * (1 - fx) + d * fx) * fy[:, None]
     z = np.maximum(z, 0)  # sea floor stays flat; water is drawn from the coastline anyway
     py = 2 * SPAN / N * 111320; pxm = py * (dl / SPAN) * math.cos(math.radians(clat))
-    ex = 2.6
+    ex = 7.0 if WIDE else 2.6  # coarser pixels flatten slopes: exaggerate more so hills read at country zoom
     dzdx = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * pxm) * ex
     dzdy = (np.vstack([z[1:], z[-1:]]) - np.vstack([z[:1], z[:-1]])) / (2 * py) * ex
     slope = np.arctan(np.hypot(dzdx, dzdy)); aspect = np.arctan2(dzdy, -dzdx)
@@ -59,10 +61,12 @@ def build(item):
     s = 0.65 * shade(315, 40) + 0.2 * shade(270, 55) + 0.15 * shade(0, 55)
     flat = np.sin(np.radians(40)) * 0.65 + np.sin(np.radians(55)) * 0.35
     img = np.clip(128 + (s - flat) * 210, 0, 255).astype(np.uint8)
-    Image.fromarray(img).save(f'{out}/{k}.jpg', quality=82, optimize=True)
+    Image.fromarray(img).save(f'{out}/{k}.jpg', quality=Q, optimize=True)
     return k, [round(clat, 4), round(clon, 4), SPAN]
 
 with ThreadPoolExecutor(8) as ex:
     idx = dict(ex.map(build, regions.items()))
-json.dump(idx, open(f'{out}/index.json', 'w'))
+old = {} if not os.path.exists(f'{out}/index.json') else json.load(open(f'{out}/index.json'))
+old = {k: v for k, v in old.items() if k.startswith('w') != WIDE}
+old.update(idx); json.dump(old, open(f'{out}/index.json', 'w'))
 print('done', len(idx))
