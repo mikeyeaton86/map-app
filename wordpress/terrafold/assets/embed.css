@@ -5,7 +5,8 @@
 	aspect-ratio: var(--terrafold-ratio, 16 / 10);
 	border-radius: var(--terrafold-radius, 12px);
 	overflow: hidden;
-	background: #f4efe6;
+	/* No background of our own: a see-through map shows the section behind it. */
+	background: transparent;
 }
 .terrafold-embed.has-height {
 	aspect-ratio: auto;
@@ -18,6 +19,10 @@
 	height: 100%;
 	border: 0;
 	display: block;
+	background: transparent;
+	/* Browsers paint an iframe opaque when its colour scheme differs from the page inside it,
+	   so a dark-mode theme would hide a see-through map. Match the map's own scheme. */
+	color-scheme: normal;
 }
 @media (max-width: 640px) {
 	.terrafold-embed:not(.has-mobile-height) {

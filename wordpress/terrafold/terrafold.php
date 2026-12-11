@@ -3,7 +3,7 @@
  * Plugin Name:       Terrafold Maps
  * Plugin URI:        https://github.com/mikeyeaton86/map-app
  * Description:       Add your Terrafold 3D globe and map embeds to any page with a block or a shortcode. Edits you make in Terrafold show up on your site automatically.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Terrafold
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TERRAFOLD_VERSION', '0.1.0' );
+define( 'TERRAFOLD_VERSION', '0.1.1' );
 define( 'TERRAFOLD_FILE', __FILE__ );
 define( 'TERRAFOLD_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TERRAFOLD_URL', plugin_dir_url( __FILE__ ) );

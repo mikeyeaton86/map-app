@@ -4,7 +4,7 @@ Tags: map, 3d globe, store locator, interactive map, embed
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,10 @@ Only the names, IDs and number of places of your maps. It can't change or delete
 Blocks and shortcodes stop showing the map until the plugin is active again. Nothing is deleted from your pages or from Terrafold.
 
 == Changelog ==
+
+= 0.1.1 =
+* See-through maps now show the page behind them (no cream box), also on dark-mode themes.
+* Tested on Twenty Twenty-Four, Twenty Twenty-Five and a classic sidebar theme: default, wide, full width, narrow columns, sidebars and fixed heights on computers and phones.
 
 = 0.1.0 =
 * First version: Terrafold Map block, `[terrafold]` shortcode, account connection.

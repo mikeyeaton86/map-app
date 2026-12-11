@@ -253,7 +253,6 @@
 			width: '100%',
 			borderRadius: ( a.radius || 0 ) + 'px',
 			overflow: 'hidden',
-			background: '#f4efe6',
 		};
 		if ( a.sizing === 'height' ) {
 			style.height = ( a.height || 600 ) + 'px';
@@ -271,7 +270,7 @@
 				el( 'iframe', {
 					src: src,
 					title: a.title || __( 'Interactive map', 'terrafold' ),
-					style: { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 },
+					style: { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, colorScheme: 'normal' },
 					allow: 'fullscreen; geolocation',
 					referrerPolicy: 'strict-origin-when-cross-origin',
 				} ),
