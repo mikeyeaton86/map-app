@@ -9,14 +9,16 @@ from shapely.geometry import box
 
 REL = 'overturemaps-us-west-2/release/2026-11-18.0'
 S3 = fs.S3FileSystem(anonymous=True, region='us-west-2')
-RAD = 0.022  # half-size of a cut in degrees of latitude (~2.4 km)
+RAD = 0.125  # half-size of a cut in degrees of latitude (~14 km): main roads, water, parks
+INNER = 0.032  # side streets only this close to the venue (~3.5 km)
+MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'rail'}
 
 venues = json.load(open(sys.argv[1])); out = sys.argv[2]; os.makedirs(out, exist_ok=True)
 # One cut per cluster of nearby venues.
 cuts = {}
 for v in venues:
-    k = f"{round(v['lat'] / 0.03)}_{round(v['lon'] / 0.03)}"
-    cuts.setdefault(k, {'lat': v['lat'], 'lon': v['lon'], 'n': []})['n'].append(v['name'])
+    k = f"{round(v['lat'] / 0.16)}_{round(v['lon'] / 0.16)}"
+    c = cuts.setdefault(k, {'lat': v['lat'], 'lon': v['lon'], 'n': [], 'pts': []}); c['n'].append(v['name']); c['pts'].append((v['lat'], v['lon']))
 for k, c in cuts.items():
     dl = RAD / max(math.cos(math.radians(c['lat'])), 0.2)
     c['box'] = (c['lon'] - dl, c['lat'] - RAD, c['lon'] + dl, c['lat'] + RAD)
@@ -81,6 +83,13 @@ with ThreadPoolExecutor(24) as ex:
                 d = data[k]; c = d['c']; nm = (r.get('names') or {}).get('primary') or ''
                 if sink == 'roads':
                     cl = r['class'] if r['subtype'] == 'road' else 'rail'
+                    if cl not in MAJOR:
+                        b = r['bbox']
+                        near = False
+                        for cy, cx in cuts[k]['pts']:
+                            dl = INNER / max(math.cos(math.radians(cy)), 0.2)
+                            if not (b['xmin'] > cx + dl or b['xmax'] < cx - dl or b['ymin'] > cy + INNER or b['ymax'] < cy - INNER): near = True; break
+                        if not near: continue
                     for ln in lines(geo): d['roads'].append([cl or 'unknown', nm, q(ln, c)])
                 else:
                     for poly in rings(geo.simplify(0.00002)):

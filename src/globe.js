@@ -88,6 +88,7 @@ export class Globe {
     this.scene.add(this.world);
     // Live recolouring: earth and water colours are shader uniforms over a land mask, so they change
     // instantly (no repaint) while you swipe through the colour engine.
+    this.cubicU = { value: 0 }; // 1 when zoomed in: smooth magnification of the globe image
     this.lineTexU = { value: 1 }; // 0 while vector lines draw the outline on the globe
     this.rc = {
       uMask: { value: null }, uOn: { value: 0 }, uSat: { value: 1 }, uLift: { value: 1 },
@@ -402,18 +403,29 @@ export class Globe {
   /** Add the live earth/water recolour to a material. rect maps its UVs into the world map (for tiles). */
   recolour(mat, rect = [0, 0, 1, 1]) {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) }, uLineTex: this.lineTexU });
+      Object.assign(sh.uniforms, this.rc, { uRect: { value: new THREE.Vector4(...rect) }, uLineTex: this.lineTexU, uCubic: this.cubicU });
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform sampler2D uMask, uLines; uniform float uOn, uSat, uLift, uLandAmt, uSeaAmt, uLineOn, uLineGrad, uLandA, uSeaA; uniform vec3 uLandD, uSeaD, uLandTo, uSeaTo, uLineA, uLineB; uniform vec4 uRect;
-uniform sampler2D uPrev; uniform float uMix, uTime, uLineTex; uniform vec3 uGlowC;
+uniform sampler2D uPrev; uniform float uMix, uTime, uLineTex, uCubic; uniform vec3 uGlowC;
+// Smooth (B-spline) magnification: up close the terrain image softens instead of showing square pixels.
+vec4 tfCubic(sampler2D t, vec2 uv) {
+  vec2 ts = vec2(textureSize(t, 0)), st = uv * ts - 0.5, i = floor(st), f = st - i;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (-f3 + 3.0 * f2 - 3.0 * f + 1.0) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0, w3 = f3 / 6.0;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / ts, h1 = (i + 1.5 + w3 / g1) / ts;
+  return g0.y * (g0.x * texture2D(t, vec2(h0.x, h0.y)) + g1.x * texture2D(t, vec2(h1.x, h0.y))) + g1.y * (g0.x * texture2D(t, vec2(h0.x, h1.y)) + g1.x * texture2D(t, vec2(h1.x, h1.y)));
+}
 vec3 dGlow;
 float tfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float tfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(tfH(i), tfH(i + vec3(1, 0, 0)), f.x), mix(tfH(i + vec3(0, 1, 0)), tfH(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(tfH(i + vec3(0, 0, 1)), tfH(i + vec3(1, 0, 1)), f.x), mix(tfH(i + vec3(0, 1, 1)), tfH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float tfF(vec3 p) { float v = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { v += a * tfN(p); p = p * 2.07 + 1.3; a *= 0.5; } return v; }`)
-        .replace('#include <map_fragment>', `#include <map_fragment>
+        .replace('#include <map_fragment>', `#ifdef USE_MAP
+vec4 sampledDiffuseColor = uCubic > 0.5 ? tfCubic(map, vMapUv) : texture2D(map, vMapUv);
+diffuseColor *= sampledDiffuseColor;
+#endif
 dGlow = vec3(0.0);
 #ifdef USE_MAP
 vec2 wUv = uRect.xy + vMapUv * uRect.zw;
@@ -949,6 +961,7 @@ totalEmissiveRadiance += dGlow;`);
       q.setFromUnitVectors(Y, up);
       m.holder.quaternion.copy(q);
     }
+    this.cubicU.value = !this.flat && dist - R < 0.35 ? 1 : 0;
     for (const fn of this.listeners) fn(now, dt);
     // Near and far follow the altitude so street level renders without clipping or depth flicker.
     if (!this.flat) { const alt = Math.max(dist - R, 1e-6), near = Math.min(0.01, alt * 0.2), far = dist + 2; if (Math.abs(this.camera.near - near) > near * 0.05 || this.camera.far !== far) { this.camera.near = near; this.camera.far = far; this.camera.updateProjectionMatrix(); } }

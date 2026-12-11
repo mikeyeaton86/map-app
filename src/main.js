@@ -57,7 +57,7 @@ if (import.meta.env.DEV) { window.__globe = globe; window.__basePal = () => cust
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const streets = new Streets(globe, $('#stLabels'), BASE);
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
-if (import.meta.env.DEV) window.__layer = layer;
+if (import.meta.env.DEV) { window.__layer = layer; window.__streets = streets; }
 // ---------- Plans: Lite and Pro ----------
 // Pro unlocks the premium markers, surfaces, styles, flat map, landmarks, your own 3D models,
 // business details (hours, phone, hotels, booking and review links) and unbranded embeds.
@@ -148,6 +148,7 @@ function renderScene() {
   globe.setModels(V.filter((l) => styleFor(l) === 'model').map(shown), S.markerSize);
   layer.label = S.label || DEFAULTS.label;
   layer.set(V.map(shown), styleFor, selected);
+  streets.setPlaces(V);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
   if (wasFlat !== globe.flat && S.locations.length) setTimeout(frameAll, 30);
