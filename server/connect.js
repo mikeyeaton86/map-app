@@ -19,29 +19,43 @@ export function cleanReturnUrl(raw, site) {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
-export function connectPage({ site, ret, state, user, workspaces, current, error }) {
+export function connectPage({ site, ret, state, user, workspaces, current, error, kind = 'wordpress' }) {
+  const what = kind === 'shopify' ? 'Shopify store' : 'WordPress site';
+  const where = kind === 'shopify' ? 'Shopify' : 'WordPress';
+  const can = kind === 'shopify'
+    ? `This Shopify store will be able to <b>see the names of your maps</b> so you can add them to your theme, and a plan you buy in Shopify will apply to this workspace. It can’t change or delete anything.`
+    : `This WordPress site will be able to <b>see the names of your maps</b> so you can pick one when adding a map to a page. It can’t change or delete anything.`;
   const body = error
     ? `<h1>Can’t connect this site</h1><p>${esc(error)}</p>`
     : !user
       ? `<h1>Sign in to connect <b>${esc(site.host)}</b></h1>
-        <p class="lede">Sign in to Terrafold, then choose whether this WordPress site can list your maps.</p>
+        <p class="lede">Sign in to Terrafold, then choose whether this ${what} can list your maps.</p>
         <form id="login">
           <label>Email<input name="email" type="email" autocomplete="email" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
           <p class="err" role="alert"></p>
           <button class="primary" type="submit">Sign in</button>
         </form>
-        <p class="small">No account yet? <a href="/" target="_blank" rel="noopener">Create one in Terrafold</a>, then come back to this tab.</p>`
+        <form id="signup" hidden>
+          <label>Your name<input name="name" autocomplete="name"></label>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Password <span class="small">(at least 10 characters)</span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+          <p class="err" role="alert"></p>
+          <button class="primary" type="submit">Create free account</button>
+        </form>
+        <p class="small" id="toSignup">No account yet? <a href="#" data-show="signup">Create one for free</a>.</p>
+        <p class="small" id="toLogin" hidden>Already have an account? <a href="#" data-show="login">Sign in</a>.</p>`
       : `<h1>Connect <b>${esc(site.host)}</b> to Terrafold?</h1>
-        <p class="lede">This WordPress site will be able to <b>see the names of your maps</b> so you can pick one when adding a map to a page. It can’t change or delete anything.</p>
+        <p class="lede">${can}</p>
         <form id="allow">
           ${workspaces.length > 1 ? `<label>Workspace<select name="workspace">${workspaces.map((w) => `<option value="${esc(w.id)}"${w.id === current ? ' selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>`
             : `<p class="ws">Workspace: <b>${esc(workspaces[0]?.name || '')}</b></p><input type="hidden" name="workspace" value="${esc(workspaces[0]?.id || '')}">`}
-          <p class="small">Signed in as ${esc(user.email)}. You can disconnect the site any time from WordPress or from your Terrafold account.</p>
+          <p class="small">Signed in as ${esc(user.email)}. You can disconnect any time from ${where} or from your Terrafold account.</p>
           <p class="err" role="alert"></p>
           <div class="row"><button type="button" id="deny">Cancel</button><button class="primary" type="submit">Allow</button></div>
-        </form>`;
-  const data = JSON.stringify({ site: site.url, ret: ret.href, state }).replace(/</g, '\\u003c');
+        </form>
+        <div id="done" hidden><h1>Connected</h1><p class="lede">Go back to the Shopify tab: your maps are listed there now. You can close this tab.</p></div>`;
+  const data = JSON.stringify({ site: site.url, ret: ret?.href || null, state, kind }).replace(/</g, '\\u003c');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect a website · Terrafold</title><link rel="icon" href="/favicon.svg">
 <style>
@@ -60,13 +74,19 @@ ${body}
 </main>
 <script>
 const D=${data};
-const err=(m)=>{const e=document.querySelector('.err');if(e)e.textContent=m||'';};
+const err=(m)=>{document.querySelectorAll('.err').forEach((e)=>{e.textContent=m||'';});};
+const show=(id)=>{['login','signup'].forEach((f)=>{const el=document.getElementById(f);if(el)el.hidden=f!==id;});const a=document.getElementById('toSignup'),b=document.getElementById('toLogin');if(a)a.hidden=id==='signup';if(b)b.hidden=id!=='signup';err();};
+document.querySelectorAll('[data-show]').forEach((a)=>a.addEventListener('click',(e)=>{e.preventDefault();show(a.dataset.show);}));
 const back=(params)=>{const u=new URL(D.ret);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);location.href=u.href;};
 const post=async(path,body)=>{const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j;};
 document.getElementById('login')?.addEventListener('submit',async(e)=>{e.preventDefault();err();const f=new FormData(e.target);
   try{await post('/api/auth/login',{email:f.get('email'),password:f.get('password')});location.reload();}catch(x){err(x.message);}});
+document.getElementById('signup')?.addEventListener('submit',async(e)=>{e.preventDefault();err();const f=new FormData(e.target);
+  try{await post('/api/auth/signup',{name:f.get('name'),email:f.get('email'),password:f.get('password')});location.reload();}catch(x){err(x.message);}});
+const finish=(html)=>{const a=document.getElementById('allow');if(a)a.hidden=true;const d=document.getElementById('done');if(html)d.innerHTML=html;d.hidden=false;document.querySelector('main h1')?.remove();document.querySelector('.lede')?.remove();};
 document.getElementById('allow')?.addEventListener('submit',async(e)=>{e.preventDefault();err();const f=new FormData(e.target);
-  try{const j=await post('/api/connect/approve',{site:D.site,workspace:f.get('workspace')});back({code:j.code,state:D.state});}catch(x){err(x.message);}});
-document.getElementById('deny')?.addEventListener('click',()=>back({error:'access_denied',state:D.state}));
+  try{if(D.kind==='shopify'){await post('/api/connect/approve',{shopify:D.state,workspace:f.get('workspace')});finish();try{window.close();}catch{}return;}
+    const j=await post('/api/connect/approve',{site:D.site,workspace:f.get('workspace')});back({code:j.code,state:D.state});}catch(x){err(x.message);}});
+document.getElementById('deny')?.addEventListener('click',()=>{if(D.kind==='shopify'){finish('<h1>Not connected</h1><p class="lede">Nothing was shared. You can close this tab.</p>');return;}back({error:'access_denied',state:D.state});});
 </script></body></html>`;
 }

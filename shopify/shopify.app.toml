@@ -1,0 +1,35 @@
+# Shopify app configuration, used by the Shopify CLI (`npm run deploy` in this folder).
+# Before the first deploy: replace YOUR-TERRAFOLD-ADDRESS with the hosted app's address (the same value as
+# APP_URL on the server), and client_id with the Client ID from the Dev Dashboard. See README.md.
+client_id = "REPLACE-WITH-CLIENT-ID"
+name = "Terrafold"
+handle = "terrafold"
+application_url = "https://YOUR-TERRAFOLD-ADDRESS/shopify"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = false
+include_config_on_deploy = true
+
+[access_scopes]
+# No store data is needed: the app only reads the store's name and domains, which any app can read, and
+# stores its own address in an app metafield. Shopify installs the app with these scopes (managed install).
+scopes = ""
+
+[auth]
+redirect_urls = ["https://YOUR-TERRAFOLD-ADDRESS/shopify"]
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled", "app_subscriptions/update"]
+  uri = "https://YOUR-TERRAFOLD-ADDRESS/shopify/webhooks"
+
+  # Mandatory for the App Store. Terrafold keeps no data about a store's customers.
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://YOUR-TERRAFOLD-ADDRESS/shopify/webhooks"
+
+[pos]
+embedded = false

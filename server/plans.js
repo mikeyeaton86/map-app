@@ -24,10 +24,29 @@ export const PLANS = {
 /** Subscription states that keep paid features on. past_due keeps them while Stripe retries the card. */
 export const ACTIVE = new Set(['active', 'trialing', 'past_due']);
 
-/** The plan a workspace actually gets right now: its paid plan only while the subscription is live. */
+const RANK = { lite: 0, pro: 1, agency: 2 };
+
+/** The plan paid for through Stripe, only while that subscription is live. */
+export function stripePlan(ws) {
+  if (ws && ws.plan !== 'lite' && PLANS[ws.plan] && ACTIVE.has(ws.sub_status)) return ws.plan;
+  return 'lite';
+}
+
+/**
+ * The plan a workspace actually gets right now: the better of its Stripe plan and the plan bought through
+ * the Shopify app by a store connected to it (ws.shop_plan, filled in by db.workspace()).
+ */
 export function effectivePlan(ws) {
   if (!ws) return 'lite';
-  if (ws.plan !== 'lite' && PLANS[ws.plan] && ACTIVE.has(ws.sub_status)) return ws.plan;
+  const a = stripePlan(ws), b = PLANS[ws.shop_plan] ? ws.shop_plan : 'lite';
+  return RANK[b] > RANK[a] ? b : a;
+}
+
+/** "pro-monthly", "agency" … → the plan a Shopify App Pricing plan handle stands for. */
+export function planForShopifyHandles(handles = []) {
+  const hs = handles.map((h) => String(h || '').toLowerCase());
+  if (hs.some((h) => h.includes('agency'))) return 'agency';
+  if (hs.some((h) => h.includes('pro'))) return 'pro';
   return 'lite';
 }
 

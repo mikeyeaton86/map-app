@@ -1,0 +1,14 @@
+{
+  "name": "terrafold-shopify",
+  "private": true,
+  "description": "Terrafold's Shopify app: app config and the theme app extension. The admin page and API live in ../server.",
+  "scripts": {
+    "shopify": "shopify",
+    "info": "shopify app info",
+    "deploy": "shopify app deploy",
+    "theme-check": "shopify theme check --path extensions/terrafold-map"
+  },
+  "devDependencies": {
+    "@shopify/cli": "^3"
+  }
+}

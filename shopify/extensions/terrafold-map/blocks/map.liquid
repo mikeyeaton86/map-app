@@ -1,0 +1,202 @@
+{%- comment -%}
+  Terrafold map: shows a map made in Terrafold, by its map ID, in a responsive frame.
+  The map itself is served by Terrafold (APP_URL/embed/<id>), so saved changes go live without touching the theme.
+  The app stores its address in an app metafield the first time the store opens Apps → Terrafold.
+{%- endcomment -%}
+{%- liquid
+  assign raw = block.settings.map_id | strip
+  assign base = app.metafields.terrafold.app_url.value | strip
+  assign map_id = raw
+  if raw contains '/embed/'
+    assign parts = raw | split: '/embed/'
+    assign map_id = parts.last | split: '?' | first | split: '#' | first | split: '/' | first
+    assign head = parts.first | slice: 0, 8
+    if base == blank and head == 'https://'
+      assign base = parts.first
+    endif
+  endif
+  assign map_id = map_id | strip
+
+  assign style = '--terrafold-ratio:' | append: block.settings.ratio | append: ';--terrafold-ratio-mobile:' | append: block.settings.mobile_ratio
+  assign style = style | append: ';--terrafold-radius:' | append: block.settings.radius | append: 'px'
+  assign style = style | append: ';--terrafold-pad-top:' | append: block.settings.padding_top | append: 'px;--terrafold-pad-bottom:' | append: block.settings.padding_bottom | append: 'px'
+  unless block.settings.full_width
+    assign style = style | append: ';--terrafold-max:' | append: block.settings.max_width | append: 'px'
+  endunless
+  assign classes = 'terrafold-embed'
+  if block.settings.sizing == 'height'
+    assign classes = classes | append: ' has-height has-mobile-height'
+    assign style = style | append: ';--terrafold-height:' | append: block.settings.height | append: 'px;--terrafold-height-mobile:' | append: block.settings.mobile_height | append: 'px'
+  endif
+  assign title = block.settings.title | strip
+  if title == blank
+    assign title = 'terrafold.map.default_title' | t
+  endif
+-%}
+{%- if map_id != blank and base != blank -%}
+  <div class="terrafold-block{% if block.settings.full_width %} is-full{% endif %}" style="{{ style | escape }}" {{ block.shopify_attributes }}>
+    <div class="{{ classes }}">
+      <iframe
+        src="{{ base | escape }}/embed/{{ map_id | url_encode }}"
+        title="{{ title | escape }}"
+        {% if block.settings.lazy %}loading="lazy"{% endif %}
+        allow="fullscreen; geolocation; clipboard-write"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin"
+      ></iframe>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  {%- comment -%} Only merchants in the theme editor see why nothing shows; shoppers see nothing. {%- endcomment -%}
+  <div class="terrafold-block" style="{{ style | escape }}" {{ block.shopify_attributes }}>
+    <div class="terrafold-embed-missing">
+      {%- if map_id == blank -%}
+        {{ 'terrafold.map.needs_id' | t }}
+      {%- else -%}
+        {{ 'terrafold.map.needs_setup' | t }}
+      {%- endif -%}
+    </div>
+  </div>
+{%- endif %}
+
+{% schema %}
+{
+  "name": "Terrafold map",
+  "target": "section",
+  "stylesheet": "terrafold.css",
+  "settings": [
+    {
+      "type": "text",
+      "id": "map_id",
+      "label": "Map ID or embed link",
+      "info": "Copy it from Apps → Terrafold in your Shopify admin."
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Name for screen readers",
+      "placeholder": "Interactive map"
+    },
+    {
+      "type": "header",
+      "content": "Size"
+    },
+    {
+      "type": "select",
+      "id": "sizing",
+      "label": "Sizing",
+      "default": "ratio",
+      "options": [
+        { "value": "ratio", "label": "Shape (scales with width)" },
+        { "value": "height", "label": "Fixed height" }
+      ]
+    },
+    {
+      "type": "select",
+      "id": "ratio",
+      "label": "Shape on computers",
+      "default": "16 / 10",
+      "options": [
+        { "value": "21 / 9", "label": "Panorama (21:9)" },
+        { "value": "16 / 9", "label": "Widescreen (16:9)" },
+        { "value": "16 / 10", "label": "Wide (16:10)" },
+        { "value": "3 / 2", "label": "Classic (3:2)" },
+        { "value": "4 / 3", "label": "Standard (4:3)" },
+        { "value": "1 / 1", "label": "Square (1:1)" }
+      ]
+    },
+    {
+      "type": "select",
+      "id": "mobile_ratio",
+      "label": "Shape on phones",
+      "default": "4 / 5",
+      "options": [
+        { "value": "16 / 10", "label": "Wide (16:10)" },
+        { "value": "1 / 1", "label": "Square (1:1)" },
+        { "value": "4 / 5", "label": "Portrait (4:5)" },
+        { "value": "3 / 4", "label": "Tall (3:4)" },
+        { "value": "9 / 16", "label": "Full screen (9:16)" }
+      ]
+    },
+    {
+      "type": "range",
+      "id": "height",
+      "label": "Height on computers",
+      "info": "Used when Sizing is Fixed height.",
+      "min": 300,
+      "max": 1200,
+      "step": 20,
+      "unit": "px",
+      "default": 600
+    },
+    {
+      "type": "range",
+      "id": "mobile_height",
+      "label": "Height on phones",
+      "info": "Used when Sizing is Fixed height.",
+      "min": 240,
+      "max": 1000,
+      "step": 20,
+      "unit": "px",
+      "default": 480
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    {
+      "type": "checkbox",
+      "id": "full_width",
+      "label": "Full width",
+      "default": false
+    },
+    {
+      "type": "range",
+      "id": "max_width",
+      "label": "Maximum width",
+      "min": 600,
+      "max": 2000,
+      "step": 40,
+      "unit": "px",
+      "default": 1200
+    },
+    {
+      "type": "range",
+      "id": "radius",
+      "label": "Corner rounding",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "label": "Space above",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "label": "Space below",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "default": 36
+    },
+    {
+      "type": "checkbox",
+      "id": "lazy",
+      "label": "Load when scrolled into view",
+      "info": "Faster pages. Turn off if the map is at the very top of the page.",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

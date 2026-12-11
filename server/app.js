@@ -2,10 +2,11 @@
 // the built player page) so tests can run it in memory.
 import { Hono } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { PLANS, effectivePlan, clientPlan, limitOf, can, planForPrice } from './plans.js';
+import { PLANS, effectivePlan, stripePlan, clientPlan, limitOf, can, planForPrice } from './plans.js';
 import { hashPassword, checkPassword, startSession, endSession, loadSession, requireUser, requireWorkspace, requireRole, sameOrigin, validEmail, normEmail, token, sha } from './auth.js';
 import { inviteEmail } from './mail.js';
 import { cleanSiteUrl, cleanReturnUrl, connectPage } from './connect.js';
+import { mountShopify, shopifyConfig } from './shopify.js';
 
 const MAX_CONFIG_BYTES = 1_500_000;
 const EVENT_TYPES = new Set(['view', 's', 'cta', 'call', 'book', 'dir', 'lead']);
@@ -41,7 +42,7 @@ function publicConfig(map, plan) {
   return out;
 }
 
-export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhost:8787', playerHtml = () => null, trustProxy = false, extraOrigins = [], log = console }) {
+export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhost:8787', playerHtml = () => null, trustProxy = false, extraOrigins = [], log = console, shopify = shopifyConfig(), shopifyFetch = globalThis.fetch }) {
   const app = new Hono();
   const loginLimit = limiter(10, 15 * 60e3), signupLimit = limiter(20, 60 * 60e3), eventLimit = limiter(120, 60e3), connectLimit = limiter(30, 15 * 60e3);
   const ipOf = (c) => (trustProxy && c.req.header('x-forwarded-for')?.split(',')[0].trim()) || (() => { try { return getConnInfo(c).remote.address; } catch { return null; } })() || '?';
@@ -129,8 +130,13 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
       // version and tell the browser to refuse framing anywhere else (so a copied page can't reuse it).
       let host = ''; try { host = new URL(c.req.header('referer') || '').hostname.toLowerCase(); } catch {}
       const self = new URL(appUrl).hostname;
-      if (hostAllowed(host, domains) || host === self) frame = ["'self'", ...domains.flatMap((d) => [`https://${d}`, `https://*.${d}`, ...(d === 'localhost' ? ['http://localhost:*'] : [])])].join(' ');
-      else plan = 'lite';
+      // A Shopify store connected to this workspace counts as allowed under both its addresses, so the map
+      // also shows in full in Shopify's theme editor (which previews the store inside admin.shopify.com).
+      const shops = db.shopsFor(map.workspace_id).flatMap((s) => [s.shop, s.primary_host].filter(Boolean));
+      const all = [...domains, ...shops];
+      if (hostAllowed(host, all) || host === self) {
+        frame = ["'self'", ...all.flatMap((d) => [`https://${d}`, `https://*.${d}`, ...(d === 'localhost' ? ['http://localhost:*'] : [])]), ...(shops.length ? ['https://admin.shopify.com'] : [])].join(' ');
+      } else plan = 'lite';
     }
     const cfg = publicConfig(map, plan);
     const boot = JSON.stringify({ embed: true, api: '', config: cfg, notice: plan === 'lite' && domains.length ? 'unlicensed' : null }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16));
@@ -140,17 +146,27 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
     return c.html(html);
   });
 
-  // ------------------------------------------------------------- Connect a website (WordPress plugin)
+  // ------------------------------------------------------------- Shopify app (admin page, its API, webhooks)
+  const shopifyRoutes = mountShopify(app, { db, appUrl, config: shopify, fetchFn: shopifyFetch, log, connectLimit, ipOf });
+
+  // ------------------------------------------------------------- Connect a website (WordPress plugin, Shopify app)
   app.get('/connect', loadSession(db), (c) => {
     c.header('Content-Security-Policy', "frame-ancestors 'none'"); // consent pages must never be framed
     c.header('Cache-Control', 'no-store');
+    const user = c.get('user');
+    if (c.req.query('shopify')) {
+      // Coming from the Shopify app: the store was proven by its admin session when this link was made.
+      const link = shopifyRoutes.pendingLink(c.req.query('shopify'));
+      if (!link) return c.html(connectPage({ site: { host: '', url: '' }, ret: null, state: '', kind: 'shopify', error: 'This link has expired. Go back to Terrafold in your Shopify admin and press Connect account again.' }), 400);
+      const shop = db.shop(link.shop);
+      return c.html(connectPage({ site: { host: shop?.name ? `${shop.name} (${link.shop})` : link.shop, url: `https://${link.shop}` }, ret: null, state: String(c.req.query('shopify')).slice(0, 128), kind: 'shopify', user, workspaces: user ? db.workspacesFor(user.id) : [], current: c.get('ws')?.id }));
+    }
     const site = cleanSiteUrl(c.req.query('site'));
     const ret = site && cleanReturnUrl(c.req.query('return'), site);
     const state = String(c.req.query('state') || '').slice(0, 128);
     if (!site || !ret || !state) {
       return c.html(connectPage({ site: { host: '', url: '' }, ret: new URL(appUrl), state: '', error: 'The link from your website is incomplete or uses an address we can’t accept. Real sites need https. Go back to WordPress and press Connect again.' }), 400);
     }
-    const user = c.get('user');
     return c.html(connectPage({ site, ret, state, user, workspaces: user ? db.workspacesFor(user.id) : [], current: c.get('ws')?.id }));
   });
 
@@ -170,7 +186,7 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
       user: c.get('user'),
       workspace: ws && {
         id: ws.id, name: ws.name, role: c.get('role'), plan, clientPlan: clientPlan(plan), limits: PLANS[plan].limits, features: PLANS[plan].features,
-        billing: { status: ws.sub_status, periodEnd: ws.period_end, customer: !!ws.stripe_customer_id, subscribedPlan: ws.plan },
+        billing: { status: ws.sub_status, periodEnd: ws.period_end, customer: !!ws.stripe_customer_id, subscribedPlan: ws.plan, viaShopify: plan !== 'lite' && stripePlan(ws) !== plan },
       },
       workspaces: c.get('user') ? db.workspacesFor(c.get('user').id).map((w) => ({ id: w.id, name: w.name, role: w.role, plan: effectivePlan(db.workspace(w.id)) })) : [],
       billing: !!stripe, mail: !!mailer?.enabled,
@@ -322,6 +338,12 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
   // ---- Connected websites. The browser approves on /connect; the site's server swaps the code for a token.
   api.post('/connect/approve', requireUser, async (c) => {
     const b = await c.req.json().catch(() => ({}));
+    if (b.shopify) {
+      const wsId = String(b.workspace || '');
+      if (!db.membership(wsId, c.get('user').id)) return bad(c, 'Not a member of that workspace.', 404);
+      const shop = shopifyRoutes.approveLink(b.shopify, wsId, c.get('user').id);
+      return shop ? c.json({ ok: true, shop }) : bad(c, 'This link has expired. Go back to Shopify and press Connect account again.', 400);
+    }
     const site = cleanSiteUrl(b.site);
     if (!site) return bad(c, 'That website address can’t be connected.');
     const wsId = String(b.workspace || '');
@@ -363,6 +385,7 @@ export function createApp({ db, stripe = null, mailer, appUrl = 'http://localhos
     const price = PLANS[planKey].prices[interval];
     if (!price) return bad(c, `No ${interval}ly price is set for ${PLANS[planKey].name}.`, 503);
     if (effectivePlan(ws) !== 'lite' && ws.stripe_subscription_id) return bad(c, 'You already have a subscription. Use Manage billing to change it.', 409);
+    if (ws.shop_plan) return bad(c, 'This workspace is on a plan billed through Shopify. Change it from Apps → Terrafold in your Shopify admin.', 409);
     let customer = ws.stripe_customer_id;
     if (!customer) {
       customer = (await stripe.customers.create({ email: c.get('user').email, name: ws.name, metadata: { workspace_id: ws.id } })).id;

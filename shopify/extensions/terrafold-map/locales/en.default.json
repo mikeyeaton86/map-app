@@ -1,0 +1,9 @@
+{
+  "terrafold": {
+    "map": {
+      "default_title": "Interactive map",
+      "needs_id": "Terrafold map: paste a map ID in the block settings. You'll find your maps under Apps → Terrafold in your Shopify admin.",
+      "needs_setup": "Terrafold map: open Apps → Terrafold in your Shopify admin once to finish setup, or paste the full embed link instead of the ID."
+    }
+  }
+}
