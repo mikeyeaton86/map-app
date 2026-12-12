@@ -37,7 +37,7 @@ function markup(loc, style, label = {}) {
       return `<div class="mk-body mk-sticker${m.cutout ? '' : ' is-photo'}"><img src="${esc(m.cutout || m.photo)}" alt="" draggable="false"></div><span class="mk-shadow"></span>${mini}`;
     case 'live':
       return `<div class="mk-body mk-live">${loc.city ? `<span class="mk-city">${esc(loc.city)}</span>` : ''}${m.video ? `<video src="${esc(m.video)}" muted loop playsinline preload="metadata"></video>` : m.live ? '<canvas width="272" height="188"></canvas>' : `<img src="${esc(m.photo)}" alt="" class="kb">`}
-        <span class="mk-tag"><i></i>Live</span><span class="mk-prog"><i></i></span></div><span class="mk-pointer"></span>${dot}`;
+        <span class="mk-prog"><i></i></span></div><span class="mk-pointer"></span>${dot}`;
     case 'text': {
       // Own text wins (one line per row); otherwise the chosen fields, first one set large.
       const own = (loc.label || '').split('\n').map((t) => t.trim()).filter(Boolean);
