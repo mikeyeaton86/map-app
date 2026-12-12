@@ -2,7 +2,7 @@ import { Globe, llToVec } from './globe.js';
 import { MarkerLayer, mediaFor } from './markers.js';
 import { MARKER_STYLES, LABEL_LINES, GLOBES, FINISHES, PRESETS, CITIES } from './data.js';
 import { catalogue, info, suggestFor, parseKey, CATEGORIES, CITY_LANDMARKS, PALETTE, VARIANTS, setTint, tinted } from './library/index.js';
-import { LOOKS, LOOK_MAP, lookSwatch } from './looks.js';
+import { LOOKS, LOOK_MAP, lookSwatch, lookFor } from './looks.js';
 import { thumb, bigThumb, forget } from './studio.js';
 import { onModelReady } from './library/index.js';
 import { addFile, addUrl, ensure } from './library/custom.js';
@@ -12,6 +12,7 @@ import { ColorPicker } from './colorpicker.js';
 import { parseLinks, siteOf } from './links.js';
 import * as pro from './pro.js';
 import { Streets } from './streets.js';
+import { Focus, countryNames } from './focus.js';
 
 const BASE = './';
 const KEY = 'map-studio:v1';
@@ -21,7 +22,7 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------- State ----------
-const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, look: null, buildingTint: null, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true };
+const DEFAULTS = { plan: 'pro', landmarks: false, projection: 'globe', models: {}, accent: null, custom: {}, markerSize: 1, water: 'light', mode: null, terrain: 'relief', bgImage: '', logo: { src: '', pos: 'title', size: 'm' }, outline: { gradient: false, a: null, b: null }, look: null, buildingTint: null, opacity: {}, label: { lines: ['name', 'city'], look: 'card' }, showTitle: true, showRail: true, autoRotate: true, focus: null, view: { kind: null, zoom: 1 } };
 function fromPreset(name) {
   const p = name === 'blank'
     ? { title: 'Untitled map', subtitle: 'Add a location to begin', palette: 'nordic', globe: 'relief', markerStyle: 'tether', finish: 'paper', routes: { show: true, style: 'solid', animate: true, arc: 0.5 }, background: 'studio', locations: [] }
@@ -56,8 +57,10 @@ const globe = new Globe($('#gl'), BASE);
 if (import.meta.env.DEV) { window.__globe = globe; window.__basePal = () => customise(STYLE_MAP.nordic, {}); }
 globe.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const streets = new Streets(globe, $('#stLabels'), BASE);
+const focus = new Focus(globe);
+globe.onFrame((now) => focus.update(now));
 const layer = new MarkerLayer(globe, $('#markers'), { base: BASE, onSelect: (id) => select(id, true) });
-if (import.meta.env.DEV) { window.__layer = layer; window.__streets = streets; }
+if (import.meta.env.DEV) { window.__layer = layer; window.__streets = streets; window.__focus = focus; }
 // ---------- Plans: Lite and Pro ----------
 // Pro unlocks the premium markers, surfaces, styles, flat map, landmarks, your own 3D models,
 // business details (hours, phone, hotels, booking and review links) and unbranded embeds.
@@ -149,6 +152,7 @@ function renderScene() {
   layer.label = S.label || DEFAULTS.label;
   layer.set(V.map(shown), styleFor, selected);
   streets.setPlaces(V);
+  focus.set(S.focus || null);
   layer.size = S.markerSize;
   globe.autoRotate = S.autoRotate;
   if (wasFlat !== globe.flat && S.locations.length) setTimeout(frameAll, 30);
@@ -490,12 +494,20 @@ results.addEventListener('pointerdown', (e) => { const li = e.target.closest('li
 search.addEventListener('blur', () => setTimeout(() => { hits = []; drawHits(); }, 150));
 
 // Style looks: globe, backdrop, cards, routes, type and buildings in one matching scheme (Pro colours).
-$('#looks').innerHTML = LOOKS.map((l) => `<button type="button" data-v="${l.key}" title="${l.note}">${lookSwatch(l)}<b>${l.name}</b></button>`).join('');
-$('#looks').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-v]'); const L = b && LOOK_MAP[b.dataset.v]; if (!L) return;
-  Object.assign(S, { look: L.key, mode: L.mode, terrain: L.terrain, finish: L.finish, cardColour: L.cardColour && { ...L.cardColour }, outline: { ...L.outline }, custom: { ...L.custom }, buildingTint: L.tint && { ...L.tint } });
+const drawLooks = () => { const m = S.mode || 'light'; $('#looks').innerHTML = LOOKS.map((l) => `<button type="button" data-v="${l.key}" title="${l.note}">${lookSwatch(l, m)}<b>${l.name}</b></button>`).join(''); };
+drawLooks();
+/** Put on a look in the given mode (its light or dark version), with a colour glide. */
+function applyLook(key, mode) {
+  const L = LOOK_MAP[key]; if (!L) return;
+  const v = lookFor(L, mode);
+  Object.assign(S, { look: L.key, mode: v.mode, terrain: v.terrain, finish: v.finish, cardColour: v.cardColour && { ...v.cardColour }, outline: { ...v.outline }, custom: { ...v.custom }, buildingTint: v.tint && { ...v.tint } });
   globe.glideUntil = performance.now() + 1600; app.classList.add('is-gliding'); clearTimeout(glideT); glideT = setTimeout(() => app.classList.remove('is-gliding'), 1700);
-  save(); syncControls(); renderList($('.loc.is-open')?.dataset.id); renderScene(); syncCustom(true); updateEmbed();
+  drawLooks(); save(); syncControls(); renderList($('.loc.is-open')?.dataset.id); renderScene(); syncCustom(true); updateEmbed();
+}
+$('#looks').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); if (!b || !LOOK_MAP[b.dataset.v]) return;
+  // Picking a look keeps the Light / Dark choice that is on.
+  applyLook(b.dataset.v, S.mode || 'light');
   if (!globe.reduced) globe.regrow(performance.now() + 200, 70);
 });
 
@@ -642,6 +654,8 @@ let customT, ceTarget = 'land';
 function setCustom(patch, live = false) {
   S.custom = { ...(S.custom || {}), ...patch };
   if (patch.accent) S.accent = null;
+  // Own colours make it a custom scheme: Light / Dark stops swapping look versions over the customer's edits.
+  if (S.look && Object.keys(patch).some((k) => k !== 'display' && k !== 'body')) { S.look = null; syncControls(); }
   applyTheme(); applyColours(); syncCustom();
   clearTimeout(customT); customT = setTimeout(() => { save(); renderScene(); updateEmbed(); }, live ? 260 : 60);
 }
@@ -654,6 +668,7 @@ function applyColours() {
   const sea = w === 'light' ? p.sea : mixHex(p.sea, p.dark ? '#000000' : '#0E2235', w === 'deep' ? 0.55 : 0.25);
   globe.setColours({ land: p.land, sea, tintLand: on && c.land ? 0.62 : 0, tintSea: on && c.sea ? 0.85 : 0 });
   streets.setColours({ land: p.land, sea, ink: p.ink });
+  focus.setColour(sea);
   applyOutline();
   applyOpacity();
 }
@@ -726,7 +741,12 @@ const olSet = (patch) => { S.outline = { ...outlineCols(), ...patch }; save(); a
 $('#olMode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) olSet({ gradient: b.dataset.v === 'gradient' }); });
 $('#olA').onclick = (e) => colourPicker.open(e.currentTarget, outlineCols().a, (hex) => olSet({ a: hex }));
 $('#olB').onclick = (e) => colourPicker.open(e.currentTarget, outlineCols().b, (hex) => olSet({ b: hex }));
-$('#mode').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.mode = b.dataset.v; save(); syncControls(); renderScene(); syncCustom(true); updateEmbed(); });
+$('#mode').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  // With a look on, Light / Dark switches to that look's light or dark version.
+  if (S.look && LOOK_MAP[S.look] && S.mode !== b.dataset.v) { applyLook(S.look, b.dataset.v); return; }
+  S.mode = b.dataset.v; drawLooks(); save(); syncControls(); renderScene(); syncCustom(true); updateEmbed();
+});
 $('#water').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.water = b.dataset.v; save(); syncControls(); applyColours(); updateEmbed(); });
 const hsl2hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`.toUpperCase(); };
 const hex2hsl = (hex) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0, s = 0; if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; } return { h, s, l }; };
@@ -813,7 +833,7 @@ function renderFontLib() {
 $('#flTarget').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; flTarget = b.dataset.v; renderFontLib(); });
 $('#flCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; flCat = b.dataset.cat; renderFontLib(); });
 $('#flGrid').addEventListener('click', (e) => { const pb = e.target.closest('[data-pair]'); if (pb) { const pr = PAIRS[+pb.dataset.pair]; setCustom({ display: pr.d, body: pr.b }); renderFontLib(); return; } const b = e.target.closest('[data-font]'); if (!b) return; setCustom({ [flTarget]: b.dataset.font }); renderFontLib(); });
-$('#customReset').onclick = () => { S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
+$('#customReset').onclick = () => { S.look = null; S.custom = {}; S.accent = null; save(); renderScene(); applyColours(); syncCustom(); updateEmbed(); };
 function syncCustom(animate = false) {
   const p = pal(), c = S.custom || {};
   const now = { land: p.land, sea: p.sea, bg: p.bg[0], accent: p.accent };
@@ -832,6 +852,7 @@ for (const [id, path] of [['routesShow', 'routes.show'], ['routesAnimate', 'rout
 }
 
 function syncControls() {
+  syncView();
   try { pro.sync(); } catch {}
   $('#preset').value = S.preset || 'tour';
   $('#title').value = S.title; $('#subtitle').value = S.subtitle;
@@ -973,14 +994,59 @@ function applyMode() {
 }
 window.addEventListener('hashchange', applyMode);
 
+/** Where the map opens (Mikey: "users should be able to choose the starting zoom level"):
+ *  whole globe, fit the places (or the chosen country), close up on the first place, or a saved view. */
+function viewKind() { return S.view?.kind || (S.focus ? 'fit' : 'globe'); }
+function openingView() {
+  const v = S.view || {}, kind = viewKind(), z = v.zoom || 1;
+  const portrait = stage.clientWidth / stage.clientHeight < 0.8, base = portrait ? 6.3 : 4.3;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  if (kind === 'custom' && v.lat != null) return { lat: v.lat, lon: v.lon, d: v.d };
+  const L = S.locations;
+  let x = 0, y = 0, zz = 0;
+  for (const l of L) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); zz += Math.sin(la); }
+  const mean = L.length ? { lat: Math.atan2(zz, Math.hypot(x, y)) * 180 / Math.PI, lon: Math.atan2(y, x) * 180 / Math.PI } : { lat: 20, lon: 0 };
+  // Altitude that fits an angular size (radians) on screen.
+  const fit = (ang) => ang / (2 * Math.tan(((portrait ? 46 : 35) * Math.PI) / 360)) * (portrait ? 1.6 : 0.95);
+  if (kind === 'fit' && focus.extent) { const e = focus.extent; return { lat: e.lat, lon: e.lon, d: 1 + clamp(fit(e.span * Math.PI / 180) * z, 0.0004, base - 1) }; }
+  if (kind === 'first' && L.length) return { lat: L[0].lat, lon: L[0].lon, d: 1 + clamp(0.012 * z, 0.0004, base - 1) };
+  if (kind === 'fit' && L.length) {
+    const n = Math.hypot(x, y, zz) || 1;
+    let ang = 0; for (const l of L) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; ang = Math.max(ang, Math.acos(Math.min(1, (x * Math.cos(la) * Math.cos(lo) + y * Math.cos(la) * Math.sin(lo) + zz * Math.sin(la)) / n))); }
+    return { ...mean, d: 1 + clamp(fit(Math.max(ang * 2, 0.002)) * z, 0.0004, base - 1) };
+  }
+  return { lat: clamp(mean.lat, -35, 45), lon: mean.lon, d: 1 + clamp((base - 1) * z, 0.0004, 7) };
+}
 function frameAll() {
-  if (!S.locations.length) return;
-  if (globe.flat) { globe.frameFlat(S.locations); return; }
-  // Aim at the spherical mean of all locations.
-  let x = 0, y = 0, z = 0;
-  for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }
-  const lat = Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI, lon = Math.atan2(y, x) * 180 / Math.PI;
-  globe.flyTo(Math.max(-35, Math.min(45, lat)), lon, stage.clientWidth / stage.clientHeight < 0.8 ? 6.3 : 4.3);
+  if (globe.flat) { if (S.locations.length) globe.frameFlat(S.locations); return; }
+  const go = () => { const o = openingView(); globe.flyTo(o.lat, o.lon, o.d); };
+  // A country view needs its outline first.
+  if (S.focus && viewKind() === 'fit') focus.set(S.focus).then(go); else go();
+}
+
+// Map area and opening view controls.
+countryNames().then((names) => { $('#focus').insertAdjacentHTML('beforeend', names.map((n) => `<option>${esc(n)}</option>`).join('')); $('#focus').value = S.focus || ''; }).catch(() => {});
+$('#focus').addEventListener('change', (e) => { S.focus = e.target.value || null; save(); syncControls(); renderScene(); frameAll(); updateEmbed(); });
+$('#viewKind').addEventListener('change', (e) => {
+  S.view = { ...(S.view || {}), kind: e.target.value };
+  if (S.view.kind === 'custom' && S.view.lat == null) saveView();
+  save(); syncControls(); frameAll(); updateEmbed();
+});
+$('#viewZoom').addEventListener('input', (e) => { S.view = { ...(S.view || {}), zoom: +(2 ** +e.target.value).toFixed(3) }; save(); updateEmbed(); clearTimeout(viewT); viewT = setTimeout(frameAll, 250); });
+let viewT;
+function saveView() {
+  const p = globe.camera.position, d = p.length(), n = p.clone().normalize();
+  const lat = Math.asin(n.y) * 180 / Math.PI, lon = ((Math.atan2(n.z, -n.x) * 180 / Math.PI - 180 + 540) % 360) - 180;
+  S.view = { ...(S.view || {}), kind: 'custom', lat: +lat.toFixed(5), lon: +lon.toFixed(5), d: +d.toFixed(6) };
+}
+$('#viewSave').onclick = () => { if (globe.flat) return; saveView(); save(); syncControls(); updateEmbed(); $('#viewNote').textContent = 'Saved. Visitors will open on exactly this view.'; };
+$('#viewTry').onclick = () => frameAll();
+function syncView() {
+  const k = viewKind();
+  $('#focus').value = S.focus || ''; $('#viewKind').value = k;
+  $('#viewZoomRow').hidden = k === 'custom';
+  $('#viewZoom').value = Math.log2(S.view?.zoom || 1).toFixed(1);
+  if (k !== 'custom') $('#viewNote').textContent = '';
 }
 
 // ---------- Boot ----------
@@ -1015,14 +1081,12 @@ setTimeout(reveal, 6000);
 globe.ready.catch((e) => console.warn('globe textures', e)).then(async () => {
   try { await Promise.race([globe.warm(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { console.warn('warm', e); }
   if (!reveal()) return;
-  if (globe.flat || !S.locations.length) { frameAll(); return; }
-  let x = 0, y = 0, z = 0;
-  for (const l of S.locations) { const la = l.lat * Math.PI / 180, lo = l.lon * Math.PI / 180; x += Math.cos(la) * Math.cos(lo); y += Math.cos(la) * Math.sin(lo); z += Math.sin(la); }
-  const lat = Math.max(-35, Math.min(45, Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI)), lon = Math.atan2(y, x) * 180 / Math.PI;
-  const d = stage.clientWidth / stage.clientHeight < 0.8 ? 6.3 : 4.3;
+  if (globe.flat) { frameAll(); return; }
+  if (S.focus) await Promise.race([focus.set(S.focus), new Promise((r) => setTimeout(r, 2500))]);
+  const { lat, lon, d } = openingView();
   const aim = (la, lo, r) => { const v = llToVec(la, lo); return { lat: Math.asin(v.y / v.length()), lon: Math.atan2(v.x, v.z), r }; };
   const now = performance.now(), dur = 3200;
-  globe.spin.intro(aim(lat - 8, lon - 40, d + 1.6), aim(lat, lon, d), dur);
+  globe.spin.intro(aim(lat - 8, lon - 40, Math.max(d, 1.4) + 1.6), aim(lat, lon, d), dur);
   globe.idleSince = now + dur + 2000;
   layer.rebirth(now + dur * 0.55);
   globe.regrow(now + dur * 0.55);

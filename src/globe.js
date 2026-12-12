@@ -818,7 +818,8 @@ totalEmissiveRadiance += dGlow;`);
     }
     const from = this.camera.position.clone();
     const d = dist ?? Math.min(Math.max(from.length(), 2.2), 3.0);
-    const to = llToVec(lat + (this.w / this.h < 0.8 ? -6 : 0), lon).normalize().multiplyScalar(d);
+    // Phones look a little south so the card above the place fits; less so the closer the camera.
+    const to = llToVec(lat + (this.w / this.h < 0.8 ? -6 * Math.min(1, (d - 1) / 3) : 0), lon).normalize().multiplyScalar(d);
     this.flight = { from, to, t0: performance.now(), dur: 1400 };
     this.idleSince = performance.now() + 6000;
   }

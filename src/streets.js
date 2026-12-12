@@ -57,7 +57,8 @@ export class Streets {
     if (!this.index) return;
     const want = this.index.filter((c) => near(c.lat, c.lon, this.places, RAD * 1.5));
     const go = () => { for (const c of want) this.fetchCut(c); this.relief.prefetch(this.places); };
-    (window.requestIdleCallback || setTimeout)(go, 1200);
+    // After the opening settles; requestIdleCallback takes an options object, not a delay.
+    if (window.requestIdleCallback) setTimeout(() => requestIdleCallback(go, { timeout: 2000 }), 1200); else setTimeout(go, 1200);
   }
   fetchCut(cut) {
     let c = this.cuts.get(cut.k);
@@ -139,27 +140,24 @@ export class Streets {
     };
     mk(river, 'river', 0);
     for (let k = CLS.length - 1; k >= 0; k--) mk(per[k], k, CLS.length - k);
-    // Street names: one label per named street, on the middle of its longest stretch.
-    const best = new Map(), cosl = Math.cos(clat * D2R);
+    // Street names: one label per named street. It sits on the part of the street nearest the middle of the
+    // screen (worked out again as the view moves), so a street that crosses the screen is always named.
+    const byName = new Map(), cosl = Math.cos(clat * D2R);
     for (const [cl, ni, a] of d.r) {
       if (ni < 0 || cl > 6) continue;
       const pts = dec(a); let len = 0;
       for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], (pts[i][1] - pts[i - 1][1]) * cosl);
-      const score = len * (1 + (6 - cl) * 0.35), cur = best.get(ni);
-      if (!cur || score > cur.score) best.set(ni, { score, pts, cl, len });
+      const e = byName.get(ni) || { score: 0, cl, len: 0, segs: [] };
+      e.score += len * (1 + (6 - cl) * 0.35); e.len += len; e.cl = Math.min(e.cl, cl); e.segs.push(pts);
+      byName.set(ni, e);
     }
-    c.labels = [...best.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, 160).map(([ni, b]) => {
-      let half = b.len / 2, i = 1;
-      const sl = (j) => Math.hypot(b.pts[j][0] - b.pts[j - 1][0], (b.pts[j][1] - b.pts[j - 1][1]) * cosl);
-      while (i < b.pts.length - 1 && half > sl(i)) { half -= sl(i); i++; }
-      const p0 = b.pts[i - 1], p1 = b.pts[i], t = Math.min(1, half / (sl(i) || 1));
-      const mid = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
+    c.cosl = cosl;
+    c.labels = [...byName.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, 700).map(([ni, b]) => {
       const node = document.createElement('span'); node.className = `st-label${b.cl <= 3 ? ' is-major' : ''}`; node.textContent = d.n[ni];
       node.hidden = true; this.el.appendChild(node);
-      const dc = Math.hypot(mid[0] - clat, (mid[1] - clon) * cosl);
-      return { node, cl: b.cl, v: llToVec(mid[0], mid[1], R + 3e-7), a: llToVec(p0[0], p0[1], R), b: llToVec(p1[0], p1[1], R), lenM: b.len * D2R * EARTH_M, far: dc / RAD };
+      return { node, cl: b.cl, segs: b.segs, lenM: b.len * D2R * EARTH_M, v: null, a: null, b: null, far: 1 };
     });
-    c.grp = grp; c.built = true; this.group.add(grp);
+    c.cen = [clat, clon]; c.grp = grp; c.built = true; this.group.add(grp);
     this.paint(c);
   }
 
@@ -211,7 +209,29 @@ export class Streets {
   placeLabels(c, alt, mPerPx) {
     const g = this.g, o = {}, oa = {}, ob = {}, taken = this.taken;
     const vis = smooth(LABELS_AT, LABELS_AT * 0.6, alt);
+    // The point under the middle of the screen, in degrees; anchors move only once it has moved ~20 m.
+    const dir = g.camera.position.clone().normalize();
+    const clat = Math.asin(Math.max(-1, Math.min(1, dir.y))) / D2R, clon = ((Math.atan2(dir.z, -dir.x) / D2R - 180 + 540) % 360) - 180;
+    const [olat, olon] = c.cen, cl = c.cosl;
+    const moved = !c.anchor || Math.hypot(clat - c.anchor[0], (clon - c.anchor[1]) * cl) > 0.00018;
+    if (vis > 0 && moved) {
+      c.anchor = [clat, clon];
+      for (const lb of c.labels) {
+        let best = Infinity, bp = null, bs = null;
+        for (const pts of lb.segs) for (let i = 1; i < pts.length; i++) {
+          const ax = pts[i - 1][1] * cl, ay = pts[i - 1][0], bx = pts[i][1] * cl, by = pts[i][0], px = clon * cl, py = clat;
+          const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-12;
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+          const qx = ax + dx * t, qy = ay + dy * t, d2 = (qx - px) ** 2 + (qy - py) ** 2;
+          if (d2 < best) { best = d2; bp = [qy, qx / cl]; bs = [pts[i - 1], pts[i]]; }
+        }
+        if (!bp) continue;
+        lb.v = llToVec(bp[0], bp[1], R + 3e-7); lb.a = llToVec(bs[0][0], bs[0][1], R); lb.b = llToVec(bs[1][0], bs[1][1], R);
+        lb.far = Math.hypot(bp[0] - olat, (bp[1] - olon) * cl) / RAD;
+      }
+    }
     for (const lb of c.labels) {
+      if (!lb.v) { if (!lb.node.hidden) lb.node.hidden = true; continue; }
       // Side-street names only near the venues (where their streets are), main roads further out.
       const ok = vis > 0 && (lb.cl <= 4 ? lb.far < 0.85 : lb.far < (INNER / RAD) * 1.6) && (lb.cl <= 4 || alt < LABELS_AT * 0.6);
       if (!ok) { if (!lb.node.hidden) lb.node.hidden = true; continue; }

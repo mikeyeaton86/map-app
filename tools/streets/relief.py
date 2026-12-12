@@ -67,6 +67,5 @@ def build(item):
 with ThreadPoolExecutor(8) as ex:
     idx = dict(ex.map(build, regions.items()))
 old = {} if not os.path.exists(f'{out}/index.json') else json.load(open(f'{out}/index.json'))
-old = {k: v for k, v in old.items() if k.startswith('w') != WIDE}
 old.update(idx); json.dump(old, open(f'{out}/index.json', 'w'))
 print('done', len(idx))
